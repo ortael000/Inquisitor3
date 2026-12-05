@@ -19,7 +19,7 @@ Use this check for the specific feature, function, or module scope that will be 
 3. **Logic and behavior.** Describe how the feature works from entry point to result. Cover the important decision rules, side effects, and behavior for invalid input, missing data, or failures where relevant.
 4. **Dependencies and ownership.** Identify the callers, modules, external services, and data stores involved. Explain each handoff and identify who owns the contract and any state that changes.
 5. **Acceptance and verification.** Define what would demonstrate that the feature works. Include the main success case and the material edge cases. Identify any security, privacy, compatibility, or operational concern that could change the design.
-6. **Open decisions and record.** Resolve anything that could change the approved behavior, data contract, dependencies, or verification. Offer improvements or safer options before building when they materially help. Keep proposals separate and record the agreed decisions in both the design and the workbook.
+6. **Open decisions and record.** Resolve anything that could change the approved behavior, data contract, dependencies, or verification. Offer improvements or safer options before building when they materially help. Keep proposals separate. Record the agreed decisions in the document that owns them and update the workbook as described in [Documentation levels](#documentation-levels).
 
 If a material point is open, keep the affected row **In design** and state what needs a decision. When the check is complete, give the owner a short synthesis covering the scope, input and output, behavior, dependencies, and how the work will be verified. State that you consider the design ready for approval and ask for approval. Set the affected workbook row to **Design validated** only after the owner approves. If a material decision changes, return the affected scope to **In design** and review it again.
 
@@ -31,9 +31,9 @@ Use TypeScript for new backend and frontend code, as specified in [AGENTS.md](..
 
 ### Input, output, and type ownership
 
-Before building a new or substantially reworked function, or a substantial feature, agree with the owner on the input and output data structures. Record the agreed contracts in the relevant design Markdown and the workbook's **Input** and **Output** columns.
+Before building a new or substantially reworked function, or a substantial feature, agree with the owner on the input and output data structures. Record the agreed contracts in the relevant design Markdown, and their type names in the workbook's **Input** and **Output** columns.
 
-Use the shared `main` module for project-wide types and a `types/` folder at the root of each module for its own types. Document shared types where they are owned and reference their definitions from consumers. Follow [Type ownership](../../AGENTS.md#type-ownership) for placement and documentation rules.
+Use the [Shared](Shared/Shared.md) module for project-wide types and shared data, and a `types/` folder at the root of a module only for types used inside that module. A type used by more than one module lives in Shared. Document shared types where they are owned and reference their definitions from consumers. Follow [Type ownership](../../AGENTS.md#type-ownership) for placement and documentation rules.
 
 ## Engineering references
 
@@ -41,9 +41,40 @@ For significant TypeScript functions, follow the [modular function architecture 
 
 ## Design documentation
 
-Keep [InquisitorPlan.xlsx](../../InquisitorPlan.xlsx) and the affected Markdown design documents in sync. For every approved design change, update the relevant workbook rows and the Markdown for the affected module or subsection in the same task. Update the associated README when the change affects what it describes.
+### Documentation levels
 
-Keep the detailed design for each module in this directory. Use one Markdown document as the module's entry point and link to each subsection's Markdown as it is designed. Confirm each filename with the owner before creating the file, following [AGENTS.md](../../AGENTS.md). Record the subsection's responsibility, decisions, contracts, dependencies, and open questions as applicable. Use the same names, IDs, paths, and statuses as the workbook. The workbook is the project map. The Markdown explains the decisions and contracts in detail.
+Each fact has one home: the most detailed level that owns it. Higher levels summarize it in a sentence or a name and link down to it. Record an approved design change at its home in the same task, then update a higher level only if what that level says is no longer true. A change inside one component usually stops at its component document and its worksheet row.
+
+| Level | Holds | Detail expected | Update when |
+| --- | --- | --- | --- |
+| Component document (`<Module>/<Component>.md`) | Everything decided about one component: types and fields, logic, failure behavior, dependencies, verification, and open decisions. | Full detail. The source of truth for the component. | Any decision about the component changes. |
+| Module document (`<Module>/<Module>.md`) | Module purpose, Components table, public contract with Inquisitor Main, decisions that span several components, module dependencies, and module-level open decisions. | One line per component. Full detail only for the public contract and cross-component decisions. | The component list, the public contract, or a cross-component decision changes. |
+| Module worksheet row | One row per component: short description, input and output type names, dependency IDs, status, item counts, and design link. | One or two sentences. Type names, not fields. | The status, counts, input or output types, dependencies, or description no longer match the component document. |
+| Main Plan row | One row per module or cross-module workflow: purpose, dependencies and flow, status, and next decision. | A short paragraph. No component details. | The module's purpose, dependencies, status, or next decision changes. |
+| Markdown worksheet | The map of documents the agent reads and how they link. | One row per document: its role and when to read it, not its content. | A document is added, removed, moved, or renamed, or its role or links change. |
+| Root README | Project objective, module overview, tools, and how to install and run the project once that exists. | One line per module. No component details. | A module is added, removed, or renamed, a module's purpose or external dependencies change, or the project's organization, configuration, or commands change. |
+
+Do not copy fields, logic, or decisions to a higher level. Link to the document that owns them.
+
+### Design folders and component template
+
+Keep the detailed design for each module in its own folder in this directory, for example `Auspex/`. The folder holds the module's entry document, named after the module (such as `Auspex/Auspex.md`), and one design document per component (such as `Auspex/CallFunctions.md`). The module document links to each component document from its Components table and keeps the decisions that span several components: purpose, public contract, and dependencies. Each component document records its own decisions. Confirm each filename with the owner before creating the file, following [AGENTS.md](../../AGENTS.md). Use the same names, IDs, paths, and statuses as the workbook. The workbook is the project map. The Markdown explains the decisions and contracts in detail.
+
+Start each component document from this template. Its sections follow the design-ready check, so a component is ready for approval when every section is complete. Write "Open" for a section that is not yet decided.
+
+```markdown
+# <Component> (<Module>)
+
+Status: In design · Workbook ID: <ID> · Proposed folder: `<Module>/<Folder>/`
+Module: [<Module>](<Module>.md)
+
+## Purpose and scope
+## Inputs, outputs, and types
+## Logic and behavior
+## Dependencies
+## Verification
+## Open decisions
+```
 
 ## Excel workbook structure
 
@@ -64,7 +95,7 @@ Use one row per top-level module, major project area, or cross-module workflow t
 
 ### Module worksheets
 
-The starting workbook has one sheet each for Auspex Inquisitorius, Archivum Magnum, and Adeptus Financierum. Add rows as the owner agrees on elements to track, such as a function, type, schema, script, database, or document. A file can have more than one row if it owns several entries that need separate contracts or dependencies.
+The workbook has one sheet each for Inquisitor Main, Shared, Auspex, Librarium, Imperial Light, and Adeptus Financiorum. Use one row per component group, such as all call functions, rather than one row per function or file. Each component group usually maps to one folder. Add rows as the owner agrees on new groups to track.
 
 | Column | Content |
 | --- | --- |
@@ -73,16 +104,26 @@ The starting workbook has one sheet each for Auspex Inquisitorius, Archivum Magn
 | Path | Full repository-relative path, including any deeper folders and the filename. Leave it empty until agreed. |
 | Category | Element kind, such as Function, Type, Script, or Database. |
 | Title | Agreed name of the element. Use the exact identifier when one exists. |
-| Description | What the element does and when it is used. |
-| Input | Data or arguments it receives and their types when agreed. |
-| Output | Data or effects it produces and their types when agreed. |
+| Description | What the element does and when it is used, in one or two sentences. The design document holds the details. |
+| Input | Data or arguments it receives, by type name when agreed. Fields stay in the design document. |
+| Output | Data or effects it produces, by type name when agreed. Fields stay in the design document. |
 | Depends on | Direct dependencies and the nature of each relationship, such as calls, reads, uses a type, or writes to. Use stable IDs alongside the names when useful for tracing or flowcharts. |
 | Status | Use In design and Design validated for the design stage. Record implementation progress separately through the later status values in the same column. |
 | ID | Stable identifier for cross-references, including when a title or path changes. |
+| Items in design | Number of the component's items, such as functions or prompts, that are still in design. The count is 0 until items are agreed. An empty cell also counts as 0. |
+| Items validated | Number of items whose design the owner has approved and that are not built yet. |
+| Items built | Number of items that are built and tested. |
+| Design | Repository-relative path to the component's design document. |
+
+Each component row holds one kind of item, recorded in **Category**: for example only functions or only prompts. Its folder holds only that kind. If a group would mix kinds, split it into separate rows and folders. The three item counts refer to that kind, and each item is counted in exactly one of them.
+
+The agent keeps the counts current in the same task as the change. Move an item from **Items in design** to **Items validated** when the owner approves its design. Move it to **Items built** once it is built and its tests pass. Add an item to **Items in design** when the owner agrees to add it.
+
+Write **Depends on** as short sentences that start with a verb. Sentences that start with Calls, Reads, Writes, Uses, or Hosts describe what this row depends on. The [project map](../../Tools/ProjectMap/README.md) draws its arrows from the IDs in those sentences. Sentences that describe the reverse direction, such as Called by or Used by, help readers but are not drawn, so record each dependency on the row that depends on the other.
 
 ### Markdown worksheet
 
-Use one row per Markdown file used by the agent, or per referenced file whose availability needs to be tracked. The user's request is the starting point at Level 0. `AGENTS.md` is Level 1, and each step through the primary reading route adds one level. Place a document immediately below its parent or its preceding sibling’s branch. Put the primary parent first in **Referenced by** and record other links there and in **Points to**. Each document appears once.
+Use one row per Markdown file used by the agent, or per referenced file whose availability needs to be tracked. The user's request is the starting point at Level 0. `AGENTS.md` is Level 1, and each step through the primary reading route adds one level. Place a document immediately below its parent or its preceding sibling’s branch. Put the primary parent first in **Referenced by** and record other links there and in **Points to**. Each document appears once. Update this sheet only when a document is added, removed, moved, or renamed, or when its role or links change, not when its content changes.
 
 | Column | Content |
 | --- | --- |
