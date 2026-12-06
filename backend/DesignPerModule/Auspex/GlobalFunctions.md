@@ -9,14 +9,14 @@ Run a call function with a given prompt and time window for each company in a li
 
 ## Inputs, outputs, and types
 
-- **Input:** a prompt identifier (`<sector>.<analysisType>`), `windowDays: number`, and a list of companies (company type from [GlobalType](../Shared/GlobalType.md)).
+- **Input** includes a prompt identifier (`<sector>.<analysisType>`), `windowDays: number`, and a list of [`Company` records](../Shared/GlobalType.md#company).
 - **Output:** a `RunResult<SentimentResult>` ([GlobalType](../Shared/GlobalType.md)): `{ results: SentimentResult[]; failures: RunFailure[] }`.
 
 ## Logic and behavior
 
 1. For each company in the list, run the DeepSeek call function with the prompt identifier and the time window.
-2. Add each valid result to `results`.
-3. When a company fails because of an API error or an invalid answer, add it to `failures` with the reason and continue with the next company. A failure never stops the run.
+2. Add each complete valid result to `results`, including its rationale.
+3. If the call function reports a failure, add the company to `failures` with the reason and continue with the next company.
 4. Return the run result. Inquisitor Main stores the results in Librarium.
 
 ## Dependencies

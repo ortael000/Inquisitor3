@@ -260,7 +260,7 @@ function buildModel(sheets) {
   for (const sheet of sheets) {
     const main = readTable(sheet, MAIN_HEADERS);
     if (main && !mainRows) { mainRows = main; continue; }
-    const elements = readTable(sheet, MODULE_HEADERS);
+    const elements = readTable(sheet, MODULE_HEADERS)?.filter(row => row["ID"]);
     if (elements) moduleSheets.set(normalizeName(sheet.name), { sheetName: sheet.name, elements });
   }
   if (!mainRows) throw new Error(`No sheet has the Main Plan headers (${MAIN_HEADERS.join(", ")}).`);

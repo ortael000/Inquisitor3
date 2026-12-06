@@ -15,19 +15,20 @@ Gathers company analyses by sending prompts to an AI API that searches the web. 
 | Call functions | [CallFunctions.md](CallFunctions.md) | `CallFunctions/` | One call function per AI provider, starting with DeepSeek. Take one prompt, one company, and one time window, call the AI API, verify the answer, and return a typed result. | AUS-01 |
 | Global functions | [GlobalFunctions.md](GlobalFunctions.md) | `GlobalFunctions/` | Run a call function with a given prompt and time window for each company in a given list. Public entry point of the module. | AUS-02 |
 | Prompts | [Prompts.md](Prompts.md) | `Prompts/` | Prompt texts, one Markdown file per industry sector and analysis type. | AUS-03 |
-| EnvVariable | [EnvVariable.md](EnvVariable.md) | `EnvVariable/` | Loads and checks configuration such as the DeepSeek API key. Values live in an uncommitted `.env` file. | AUS-05 |
+| Helpers | [Helpers.md](Helpers.md) | `Helpers/` | Internal helpers. `buildFinalPrompt` assembles the text sent to the provider. | AUS-04 |
+| EnvVariable | [EnvVariable.md](EnvVariable.md) | `EnvVariable/` | Reads and validates `DEEPSEEK_API_KEY` from the backend process environment. | AUS-05 |
 
 ## Contract with Inquisitor Main
 
-- **Input:** a prompt identifier (`<sector>.<analysisType>`), a time window in days (`windowDays`), and a list of companies using the company type from GlobalType.
+- **Input** includes a prompt identifier (`<sector>.<analysisType>`), a time window in days (`windowDays`), and a list of [`Company` records](../Shared/GlobalType.md#company).
 - **Output:** a `RunResult<SentimentResult>` holding the list of `SentimentResult` and the list of companies that failed. `RunResult`, `RunFailure`, and `SentimentResult` are defined in [GlobalType](../Shared/GlobalType.md) (`Shared/types/RunResultTypes.ts` and `AnalysisResultTypes.ts`) because they cross module boundaries.
 - Inquisitor Main's Scripts run each prompt twice, once with a 3-day window and once with a 14-day window, so the sentiment can be compared over time. Auspex runs whatever window it receives.
 
 ## Agreed decisions
 
-- **AI provider:** DeepSeek first, with its built-in web search tool (`deepseek_web_search`) turned on, because the model's own knowledge is months old. Each provider gets its own call function that returns the same result type.
-- **Analysis definition:** an analysis is defined by an industry sector, an analysis type with its expected output, and a time window. The sector and analysis type select the prompt. The time window is an input of the call function, which appends it to the prompt text.
-- **Failure handling:** an API error or an invalid answer is not counted. The company is skipped, no result is stored for it, the run continues, and the company is reported in the run's failures.
+- **AI provider:** DeepSeek first. The call function uses `deepseek-flash` with its built-in web search tool (`deepseek_web_search`). Each provider gets its own call function that returns the same result type.
+- **Analysis definition:** an analysis is defined by an industry sector, an analysis type with its expected output, and a time window. The sector and analysis type select the prompt. The call function passes the time window to [Helpers](Helpers.md) as a relative number of days.
+- **Failure handling:** if prompt preparation fails, the API fails, or the answer is invalid, the run skips the company, records the failure, and continues.
 - **Market data:** out of scope. Adeptus Financiorum handles it.
 
 ## Dependencies
@@ -37,6 +38,4 @@ Gathers company analyses by sending prompts to an AI API that searches the web. 
 
 ## Open decisions
 
-1. The DeepSeek model to use, and confirmation in the current DeepSeek API docs that its web search tool works together with JSON-formatted answers.
-2. How `sourceCount` is measured: counted from the sources the API response cites, or as reported by the model.
-3. How a provider is selected once a second provider exists.
+- How a provider is selected once a second provider exists.

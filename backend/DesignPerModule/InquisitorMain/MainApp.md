@@ -18,7 +18,7 @@ Open. Depends on how Imperial Light gets its data. The recommended option is a s
 ## Dependencies
 
 - Calls: Librarium Communication (LIB-03) to read data.
-- Reads: Companies (SHR-02), to serve the company list.
+- Reads: Value List (SHR-02), to serve the company list.
 - Serves: Imperial Light CallData (IML-02). The access method is open.
 
 ## Verification

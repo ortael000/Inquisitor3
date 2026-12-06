@@ -16,13 +16,13 @@ Open. The research script receives a `RunResult<SentimentResult>` from Auspex ([
 
 ## Logic and behavior
 
-- **Research:** run each Auspex prompt twice on the company list, once with a 3-day window and once with a 14-day window, so the sentiment can be compared over time. Store the results in Librarium.
+- **Research:** run each Auspex prompt twice on the company list, once with a 3-day window and once with a 14-day window, so the sentiment can be compared over time. Pass each complete result, including its rationale, to Librarium for storage.
 - The rest is open.
 
 ## Dependencies
 
 - Calls: Auspex Global functions (AUS-02), Adeptus Financiorum Global functions (ADF-02), and Librarium Communication (LIB-03).
-- Reads: Companies (SHR-02).
+- Reads: Value List (SHR-02).
 
 ## Verification
 

@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<!-- Interactive project map with component and item details, read from InquisitorPlan.xlsx. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inquisitor project map with details</title>
+<style>
+  /* Dark theme only. Text colours keep at least 7:1 contrast on the panels; status colours are bright enough to read on dark. */
+  :root {
+    color-scheme: dark;
+    --bg: #0a0e16; --panel: #131a27; --panel-2: #0e1420; --ink: #f4f6fb; --muted: #b9c2d3; --line: #2b3548;
+    --accent: #9aabff; --accent-strong: #5b6cff; --hover: #1c2538;
+    --st-design: #fbbf24; --st-validated: #60a5fa; --st-progress: #c084fc; --st-built: #34d399; --st-other: #a3adbf; --st-none: #7c8799;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.55 "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif; color: var(--ink); min-height: 100vh;
+    background: radial-gradient(1200px 600px at 15% -10%, #1b2650 0%, transparent 60%), radial-gradient(900px 500px at 100% 0%, #2a1a4a 0%, transparent 55%), var(--bg); background-attachment: fixed; }
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 28px; background: rgba(10, 14, 22, .82); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 3; }
+  header h1 { font-size: 18px; margin: 0 12px 0 0; letter-spacing: .02em; font-weight: 650;
+    background: linear-gradient(90deg, #ffffff, #c7d0ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header .source { color: var(--muted); font-size: 12px; margin-left: auto; }
+  button { font: inherit; color: inherit; }
+  .btn { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  .btn:hover { background: var(--hover); }
+  .btn.primary { background: linear-gradient(135deg, #5b6cff, #8b5cf6); border-color: transparent; color: #fff; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.12); }
+  main { padding: 20px 24px 48px; max-width: 1400px; margin: 0 auto; }
+  .crumbs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; color: var(--muted); }
+  .crumbs button { border: 0; background: none; padding: 2px 4px; cursor: pointer; color: var(--accent); border-radius: 4px; }
+  .crumbs button:hover { background: var(--hover); }
+  .crumbs .current { color: var(--ink); font-weight: 600; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; }
+  .filters .label { color: var(--muted); margin-right: 4px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 2px 10px; cursor: pointer; font-size: 12px; }
+  .chip[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+  .intro { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 18px; }
+  .intro h2 { margin: 0 0 6px; font-size: 20px; }
+  .intro dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 10px 0 0; }
+  .intro dt { color: var(--muted); }
+  .intro dd { margin: 0; white-space: pre-line; }
+  .section-title { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 22px 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .card { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; cursor: pointer; display: flex; flex-direction: column; gap: 8px; }
+  .card:hover, .card:focus-visible { border-color: var(--accent); background: var(--hover); outline: none; }
+  .card h3 { margin: 0; font-size: 16px; }
+  .card .meta { color: var(--muted); font-size: 12px; }
+  .card .text { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .card .next { font-size: 12px; }
+  .card .next b { color: var(--muted); font-weight: 600; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
+  .bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--line); }
+  .counts { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+  .counts span { display: inline-flex; align-items: center; gap: 5px; }
+  .empty { color: var(--muted); font-style: italic; font-size: 13px; }
+  table.elements { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  table.elements th, table.elements td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.elements th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  table.elements tbody tr { cursor: pointer; }
+  table.elements tbody tr:hover, table.elements tbody tr:focus-visible { background: var(--hover); outline: none; }
+  .welcome { max-width: 640px; margin: 60px auto; text-align: center; background: var(--panel); border: 2px dashed var(--line); border-radius: 12px; padding: 36px; }
+  .welcome.drag, body.drag .welcome { border-color: var(--accent); }
+  .welcome p { color: var(--muted); }
+  .error { background: #3a1219; color: #fecdd3; border: 1px solid #9f1239; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; white-space: pre-line; }
+  /* Detail pop-up: centred, covers most of the screen, larger text. */
+  .drawer-backdrop { position: fixed; inset: 0; background: rgba(3,6,12,.72); backdrop-filter: blur(5px); z-index: 5; }
+  .drawer { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(1100px, 92vw); max-height: 88vh; overflow: auto;
+    background: linear-gradient(180deg, #172036, var(--panel)); border: 1px solid var(--line); border-radius: 18px; z-index: 6;
+    padding: 28px 36px 32px; box-shadow: 0 30px 80px rgba(0,0,0,.6); font-size: 15px; }
+  .drawer h2 { margin: 0 0 8px; font-size: 26px; }
+  .drawer dl { display: grid; grid-template-columns: max-content 1fr; gap: 14px 28px; margin-top: 22px; }
+  .drawer dt { color: var(--muted); font-weight: 600; }
+  .drawer dd { margin: 0; white-space: pre-line; word-break: break-word; line-height: 1.6; }
+  .drawer .close { position: sticky; top: 0; float: right; font-size: 20px; line-height: 1; width: 40px; height: 40px; padding: 0; border-radius: 50%; }
+  [hidden] { display: none !important; }
+  :root { --edge: #a3afc4; --link-out: #60a5fa; --link-in: #fb923c; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-bottom: 16px; font-size: 12px; color: var(--muted); }
+  .legend > span { display: inline-flex; align-items: center; gap: 6px; }
+  .sample { width: 30px; border-top: 2px solid var(--edge); display: inline-block; }
+  .sample.use { border-top-style: dashed; }
+  .module-title { display: inline-flex; align-items: center; gap: 10px; }
+  .module-title h2, .module-title h3 { margin: 0; }
+  .module-icon { display: inline-grid; place-items: center; flex: none; border: 1px solid; border-radius: 10px; box-shadow: 0 0 18px rgba(120,140,255,.12); }
+  .component:hover { transform: translateY(-1px); }
+  .badge { background: rgba(255,255,255,.04); }
+  .legend b { color: var(--ink); font-weight: 600; margin-left: 6px; }
+  .legend b:first-child { margin-left: 0; }
+  .swatch { width: 18px; height: 12px; border: 2px solid; border-radius: 4px; display: inline-block; }
+  .drawer .items { margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; }
+  .drawer .items h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .item-grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 10px; padding: 0; margin: 12px 0 0; }
+  .item-card { min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); overflow-wrap: anywhere; }
+  .item-card header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 12px; position: static; padding: 0; border: 0; background: none; backdrop-filter: none; }
+  .item-card h4 { margin: 0; font-size: 15px; }
+  .item-card p { margin: 8px 0 0; color: var(--muted); white-space: pre-line; }
+  .item-card dl { margin: 8px 0 0; gap: 3px 12px; font-size: 13px; }
+  .drawer a { color: var(--accent); text-underline-offset: .15em; }
+  .drawer a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .items .empty { margin: 10px 0 0; }
+  .map { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 56px 90px; align-items: start; }
+  .module-box { position: relative; z-index: 1; background: linear-gradient(180deg, #172036, var(--panel)); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04); display: flex; flex-direction: column; gap: 8px; }
+  .module-box.hub { align-self: center; }
+  .module-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; border: 0; background: none; padding: 0; cursor: pointer; text-align: left; }
+  .module-head h3 { margin: 0; font-size: 17px; }
+  .module-head:hover h3, .module-head:focus-visible h3 { color: var(--accent); text-decoration: underline; }
+  .module-box .meta { color: var(--muted); font-size: 12px; }
+  .module-box > .text { color: var(--muted); font-size: 13px; }
+  .components { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 4px; }
+  .component { text-align: left; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; background: var(--panel-2); cursor: pointer; transition: border-color .15s, transform .15s; display: flex; flex-direction: column; gap: 4px; }
+  .component:hover, .component.focus { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .component.dep-out { border-color: var(--link-out); box-shadow: 0 0 0 2px var(--link-out); }
+  .component.dep-in { border-color: var(--link-in); box-shadow: 0 0 0 2px var(--link-in); }
+  .c-title { font-weight: 600; font-size: 13px; }
+  .c-text { font-size: 12px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .component .counts { font-size: 11px; }
+  .component .badge { font-size: 11px; padding: 0 7px; }
+  svg.links { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; overflow: visible; }
+  svg.links.on-top { z-index: 2; }
+  .link { stroke: var(--edge); stroke-width: 1.7; fill: none; }
+  .link.use { stroke-dasharray: 6 4; }
+  .link.faded { opacity: .18; }
+  .link.out { stroke: var(--link-out); stroke-width: 2.2; }
+  .link.in { stroke: var(--link-in); stroke-width: 2.2; }
+  .head.plain { fill: var(--edge); } .head.out { fill: var(--link-out); } .head.in { fill: var(--link-in); }
+  @media (max-width: 1000px) {
+    .map { grid-template-columns: 1fr; gap: 36px; }
+    .module-box { grid-column: auto !important; grid-row: auto !important; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Inquisitor project map</h1>
+  <button class="btn primary" id="openBtn" type="button">Open workbook</button>
+  <button class="btn" id="reloadBtn" type="button" hidden>Reload</button>
+  <input type="file" id="fileInput" accept=".xlsx" hidden>
+  <span class="source" id="sourceInfo"></span>
+</header>
+<main id="app"></main>
+
+<script>
+"use strict";
+
+/* ---------- Reading the .xlsx (a zip of XML files) without any library ---------- */
+
+const RELS_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+/** Returns a map of entry name to a function that inflates that entry's bytes. */
+function readZip(buffer) {
+  const view = new DataView(buffer);
+  let eocd = -1;
+  for (let i = buffer.byteLength - 22; i >= Math.max(0, buffer.byteLength - 65557); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("This file is not a valid .xlsx workbook.");
+  const count = view.getUint16(eocd + 10, true);
+  let ptr = view.getUint32(eocd + 16, true);
+  const decoder = new TextDecoder();
+  const entries = new Map();
+  for (let n = 0; n < count; n++) {
+    if (view.getUint32(ptr, true) !== 0x02014b50) throw new Error("The workbook's zip directory is damaged.");
+    const method = view.getUint16(ptr + 10, true);
+    const compSize = view.getUint32(ptr + 20, true);
+    const nameLen = view.getUint16(ptr + 28, true);
+    const extraLen = view.getUint16(ptr + 30, true);
+    const commentLen = view.getUint16(ptr + 32, true);
+    const localOffset = view.getUint32(ptr + 42, true);
+    // Some tools write Windows separators inside the zip; Excel accepts them, so normalize to "/".
+    const name = decoder.decode(new Uint8Array(buffer, ptr + 46, nameLen)).replace(/\\/g, "/");
+    const localNameLen = view.getUint16(localOffset + 26, true);
+    const localExtraLen = view.getUint16(localOffset + 28, true);
+    const start = localOffset + 30 + localNameLen + localExtraLen;
+    const bytes = new Uint8Array(buffer, start, compSize);
+    entries.set(name, async () => {
+      if (method === 0) return decoder.decode(bytes);
+      if (method !== 8) throw new Error(`Unsupported compression in ${name}.`);
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      return decoder.decode(await new Response(stream).arrayBuffer());
+    });
+    ptr += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+
+async function readXml(entries, name) {
+  const read = entries.get(name);
+  if (!read) return null;
+  return new DOMParser().parseFromString(await read(), "application/xml");
+}
+
+const byTag = (node, tag) => Array.from(node.getElementsByTagNameNS("*", tag));
+
+/** Concatenates text runs of a shared or inline string, ignoring phonetic hints. */
+function stringText(node) {
+  return byTag(node, "t").filter(t => t.parentNode.localName !== "rPh").map(t => t.textContent).join("");
+}
+
+function columnIndex(ref) {
+  let col = 0;
+  for (const ch of ref.replace(/\d+$/, "")) col = col * 26 + (ch.charCodeAt(0) - 64);
+  return col - 1;
+}
+
+/** Returns [{ name, rows }] where rows is an array of string arrays indexed by column. */
+async function readWorkbook(buffer) {
+  const entries = readZip(buffer);
+  const workbook = await readXml(entries, "xl/workbook.xml");
+  const rels = await readXml(entries, "xl/_rels/workbook.xml.rels");
+  if (!workbook || !rels) throw new Error("The workbook structure was not recognised.");
+  const shared = await readXml(entries, "xl/sharedStrings.xml");
+  const strings = shared ? byTag(shared, "si").map(stringText) : [];
+  const targets = new Map(byTag(rels, "Relationship").map(r => [r.getAttribute("Id"), r.getAttribute("Target")]));
+  const sheets = [];
+  for (const sheet of byTag(workbook, "sheet")) {
+    const target = targets.get(sheet.getAttributeNS(RELS_NS, "id")) || "";
+    const path = target.startsWith("/") ? target.slice(1) : "xl/" + target;
+    const xml = await readXml(entries, path);
+    if (!xml) continue;
+    const rows = [];
+    for (const row of byTag(xml, "row")) {
+      const values = [];
+      for (const c of byTag(row, "c")) {
+        const type = c.getAttribute("t");
+        const v = byTag(c, "v")[0];
+        let text = "";
+        if (type === "s" && v) text = strings[Number(v.textContent)] ?? "";
+        else if (type === "inlineStr") text = stringText(c);
+        else if (type === "b" && v) text = v.textContent === "1" ? "TRUE" : "FALSE";
+        else if (v) text = v.textContent;
+        values[columnIndex(c.getAttribute("r"))] = text.trim();
+      }
+      rows[Number(row.getAttribute("r")) - 1] = { values, outlineLevel: Number(row.getAttribute("outlineLevel")) };
+    }
+    sheets.push({ name: sheet.getAttribute("name"), rows });
+  }
+  return sheets;
+}
+
+/* ---------- Turning sheets into the project model ---------- */
+
+/** Finds the first row holding all required headers and returns records keyed by header text. */
+function readTable(sheet, required) {
+  const rows = sheet.rows;
+  for (let h = 0; h < rows.length; h++) {
+    const header = rows[h]?.values;
+    if (!header || !required.every(name => header.includes(name))) continue;
+    const records = [];
+    for (let r = h + 1; r < rows.length; r++) {
+      const row = rows[r];
+      if (!row || !row.values.some(v => v)) continue;
+      const record = { excelRow: r + 1, outlineLevel: row.outlineLevel };
+      header.forEach((name, i) => { if (name) record[name] = row.values[i] || ""; });
+      records.push(record);
+    }
+    return records;
+  }
+  return null;
+}
+
+const normalizeName = s => s.replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+const MAIN_HEADERS = ["ID", "Module or workflow", "Status"];
+const MODULE_HEADERS = ["Folder", "Subfolder", "Title", "Status"];
+
+function buildModel(sheets) {
+  let mainRows = null;
+  const moduleSheets = new Map();
+  for (const sheet of sheets) {
+    const main = readTable(sheet, MAIN_HEADERS);
+    if (main && !mainRows) { mainRows = main; continue; }
+    const rows = readTable(sheet, MODULE_HEADERS);
+    if (!rows) continue;
+    const elements = [];
+    let component = null;
+    for (const row of rows) {
+      if (row["ID"]) {
+        component = { ...row, subElements: [] };
+        elements.push(component);
+      } else if (row.outlineLevel === 0) {
+        component = null;
+      } else if (component && row["Title"]) {
+        component.subElements.push(row);
+      }
+    }
+    moduleSheets.set(normalizeName(sheet.name), { sheetName: sheet.name, elements });
+  }
+  if (!mainRows) throw new Error(`No sheet has the Main Plan headers (${MAIN_HEADERS.join(", ")}).`);
+  const modules = mainRows.filter(r => r["ID"] || r["Module or workflow"]).map(r => {
+    const sheet = moduleSheets.get(normalizeName(r["Module or workflow"] || ""));
+    return { plan: r, sheetName: sheet ? sheet.sheetName : null, elements: sheet ? sheet.elements : [] };
+  });
+  modules.forEach((m, i) => m.elements.forEach(e => { e.moduleIndex = i; e.key = `${i}-${e.excelRow}`; }));
+  return { modules, links: readLinks(modules) };
+}
+
+/**
+ * Reads dependency links from "Depends on": a sentence starting with Calls, Reads or Writes gives a solid "call"
+ * link, one starting with Uses or Hosts a dashed "use" link, from this row to every known ID in the sentence.
+ * Reverse sentences such as "Called by" are ignored because the other row records the same link.
+ */
+function readLinks(modules) {
+  const byId = new Map();
+  for (const m of modules) for (const e of m.elements) if (e["ID"]) byId.set(e["ID"], e);
+  const links = new Map();
+  for (const m of modules) for (const from of m.elements) {
+    for (const sentence of (from["Depends on"] || "").split(/(?<=\.)\s+|\n+/)) {
+      const verb = sentence.trim().match(/^(Calls|Reads|Writes|Uses|Hosts)\b/i);
+      if (!verb) continue;
+      const kind = /^(uses|hosts)$/i.test(verb[1]) ? "use" : "call";
+      for (const id of sentence.match(/\b[A-Z][A-Z0-9]*-\d+\b/g) || []) {
+        const to = byId.get(id);
+        if (!to || to === from) continue;
+        const key = `${from["ID"] || from.excelRow}>${id}`;
+        if (!links.has(key) || kind === "call") links.set(key, { from, to, kind });
+      }
+    }
+  }
+  return [...links.values()];
+}
+
+/* ---------- Item counts ---------- */
+
+const COUNT_FIELDS = [
+  { key: "Items built", label: "built", color: "var(--st-built)" },
+  { key: "Items validated", label: "validated", color: "var(--st-validated)" },
+  { key: "Items in design", label: "in design", color: "var(--st-design)" }
+];
+const plural = word => /s$/i.test(word) ? word.toLowerCase() : word.toLowerCase() + "s";
+
+/** Sums the item counts of rows; an empty or non-numeric cell counts as 0. */
+function progressOf(rows) {
+  const totals = COUNT_FIELDS.map(f => rows.reduce((sum, r) => {
+    const n = Number(String(r[f.key] ?? "").trim());
+    return Number.isFinite(n) ? sum + n : sum;
+  }, 0));
+  const total = totals.reduce((a, b) => a + b, 0);
+  const categories = new Set(rows.map(r => r["Category"]).filter(Boolean));
+  const category = categories.size === 1 ? [...categories][0].toLowerCase() : "item";
+  return { totals, total, noun: total === 1 ? category : plural(category) };
+}
+
+/* ---------- Status vocabulary and colors ---------- */
+
+const NO_STATUS = "No status";
+const statusOf = el => el["Status"] || NO_STATUS;
+
+function statusColor(status) {
+  const s = status.toLowerCase();
+  if (status === NO_STATUS) return "var(--st-none)";
+  if (s.includes("validated")) return "var(--st-validated)";
+  if (s.includes("design")) return "var(--st-design)";
+  if (/built|done|complete|tested|released/.test(s)) return "var(--st-built)";
+  if (/progress|building|implement/.test(s)) return "var(--st-progress)";
+  return "var(--st-other)";
+}
+
+function statusRank(status) {
+  if (status === NO_STATUS) return 99;
+  const s = status.toLowerCase();
+  if (s.includes("validated")) return 1;
+  if (s.includes("design")) return 0;
+  if (/progress|building|implement/.test(s)) return 2;
+  if (/built|done|complete|tested|released/.test(s)) return 3;
+  return 50;
+}
+const sortStatuses = list => [...list].sort((a, b) => statusRank(a) - statusRank(b) || a.localeCompare(b));
+
+/* ---------- State and rendering ---------- */
+
+const state = { model: null, fileName: "", loadedAt: null, error: "", path: [], filter: new Set(), openElement: null, hover: null };
+const app = document.getElementById("app");
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else if (key === "class") node.className = value;
+    else if (key === "style") node.style.cssText = value;
+    else node.setAttribute(key, value === true ? "" : value);
+  }
+  for (const child of children.flat(Infinity)) {
+    if (child === null || child === undefined || child === false) continue;
+    node.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return node;
+}
+
+const visible = elements => state.filter.size ? elements.filter(e => state.filter.has(statusOf(e))) : elements;
+
+function statusBadge(status) {
+  return el("span", { class: "badge" }, el("span", { class: "dot", style: `background:${statusColor(status)}` }), status);
+}
+
+/** Shows the summed item counts of rows, all three numbers included even when they are 0. */
+function progressBlock(rows) {
+  if (!rows.length) return null;
+  const p = progressOf(rows);
+  const summary = COUNT_FIELDS.map((f, i) => `${p.totals[i]} ${f.label}`).join(" · ");
+  return el("div", { title: `${p.total} ${p.noun}: ${summary}` },
+    el("div", { class: "bar" }, p.total ? COUNT_FIELDS.map((f, i) =>
+      el("span", { style: `width:${(p.totals[i] / p.total) * 100}%;background:${f.color}` })) : null),
+    el("div", { class: "counts", style: "margin-top:5px" },
+      el("b", {}, `${p.total} ${p.noun}`),
+      COUNT_FIELDS.map((f, i) => el("span", {}, el("span", { class: "dot", style: `background:${f.color}` }), `${p.totals[i]} ${f.label}`))));
+}
+
+function card({ title, meta, status, text, next, elements, emptyText, onclick }) {
+  const shown = visible(elements);
+  return el("button", { class: "card", type: "button", onclick },
+    el("div", { style: "display:flex;justify-content:space-between;gap:8px;align-items:flex-start" },
+      el("h3", {}, title), status ? statusBadge(status) : null),
+    meta ? el("div", { class: "meta" }, meta) : null,
+    text ? el("div", { class: "text" }, text) : null,
+    next ? el("div", { class: "next" }, el("b", {}, "Next: "), next) : null,
+    shown.length ? progressBlock(shown) : el("div", { class: "empty" }, emptyText || "No elements match the filter."));
+}
+
+function groupBy(elements, key) {
+  const groups = new Map();
+  for (const e of elements) {
+    const k = e[key] || "";
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(e);
+  }
+  return groups;
+}
+
+function elementsTable(elements) {
+  const shown = visible(elements);
+  if (!shown.length) return el("p", { class: "empty" }, "No elements match the filter.");
+  return el("table", { class: "elements" },
+    el("thead", {}, el("tr", {}, ["Title", "Category", "Status", "Items", "ID", "Description"].map(h => el("th", {}, h)))),
+    el("tbody", {}, shown.map(e => el("tr", {
+      tabindex: "0",
+      onclick: () => openElement(e),
+      onkeydown: ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openElement(e); } }
+    },
+      el("td", {}, el("b", {}, e["Title"] || "(untitled)")),
+      el("td", {}, e["Category"]),
+      el("td", {}, statusBadge(statusOf(e))),
+      el("td", { style: "min-width:160px" }, progressBlock([e])),
+      el("td", {}, e["ID"]),
+      el("td", { style: "color:var(--muted)" }, e["Description"])))));
+}
+
+function navigate(path) { state.path = path; state.openElement = null; render(); window.scrollTo(0, 0); }
+function openElement(e) { state.openElement = e; state.hover = null; render(); }
+
+function renderCrumbs(module) {
+  const [, folder, subfolder] = state.path;
+  const parts = [{ label: "Project", path: [] }];
+  if (module) parts.push({ label: module.plan["Module or workflow"] || module.plan["ID"], path: [state.path[0]] });
+  if (folder !== undefined) parts.push({ label: folder || "Module root", path: state.path.slice(0, 2) });
+  if (subfolder !== undefined) parts.push({ label: subfolder, path: state.path.slice(0, 3) });
+  return el("nav", { class: "crumbs", "aria-label": "Breadcrumb" },
+    parts.map((p, i) => [
+      i ? el("span", {}, "›") : null,
+      i === parts.length - 1 ? el("span", { class: "current" }, p.label) : el("button", { type: "button", onclick: () => navigate(p.path) }, p.label)
+    ]));
+}
+
+function renderFilters(elements) {
+  const statuses = sortStatuses(new Set(elements.map(statusOf)));
+  if (!statuses.length) return null;
+  return el("div", { class: "filters" },
+    el("span", { class: "label" }, "Filter by status:"),
+    statuses.map(s => el("button", {
+      class: "chip", type: "button", "aria-pressed": String(state.filter.has(s)),
+      onclick: () => { state.filter.has(s) ? state.filter.delete(s) : state.filter.add(s); render(); }
+    }, el("span", { class: "dot", style: `background:${statusColor(s)}` }), s)),
+    state.filter.size ? el("button", { class: "chip", type: "button", onclick: () => { state.filter.clear(); render(); } }, "Clear") : null);
+}
+
+/* ---------- Project page: module boxes, component sub-boxes, and dependency arrows ---------- */
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+let currentMap = null;
+
+function componentBox(e) {
+  const hover = on => () => { state.hover = on ? e : null; drawLinks(); };
+  return el("button", {
+    class: "component", type: "button", "data-key": e.key,
+    onclick: () => openElement(e), onmouseenter: hover(true), onmouseleave: hover(false), onfocus: hover(true), onblur: hover(false)
+  },
+    el("div", { class: "c-title" },
+      el("span", { class: "dot", title: `Status: ${statusOf(e)}`, style: `background:${statusColor(statusOf(e))};margin-right:6px` }),
+      e["Title"] || "(untitled)"),
+    e["Description"] ? el("div", { class: "c-text" }, e["Description"]) : null,
+    progressBlock([e]));
+}
+
+/* Module icons: fixed inline SVG chosen by a keyword in the module name (never built from workbook text). */
+const ICONS = [
+  { match: /auspex/i, colors: ["#60a5fa", "#a78bfa"], // eye: research and insight
+    svg: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3.2"/>' },
+  { match: /librarium/i, colors: ["#fbbf24", "#f97316"], // books: storage
+    svg: '<path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M15.5 5.5l3.4-.9 3.3 14.6-3.4.9z"/>' },
+  { match: /financ/i, colors: ["#34d399", "#22d3ee"], // rising chart: market data
+    svg: '<path d="M3 20h18"/><path d="M4 16l5-5 4 3 7-8"/><path d="M15 6h5v5"/>' },
+  { match: /imperial|light/i, colors: ["#fde047", "#fb923c"], // sun: the display
+    svg: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>' },
+  { match: /main/i, colors: ["#f472b6", "#a78bfa"], // crown: the entry point that commands the others
+    svg: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/><path d="M5 19h14"/>' }
+];
+const GENERIC_ICON = { colors: ["#94a3b8", "#cbd5e1"], svg: '<rect x="4" y="4" width="16" height="16" rx="3"/>' };
+
+function moduleIcon(name, size = 34) {
+  const icon = ICONS.find(i => i.match.test(name || "")) || GENERIC_ICON;
+  const wrap = el("span", { class: "module-icon", "aria-hidden": "true",
+    style: `width:${size}px;height:${size}px;background:linear-gradient(135deg, ${icon.colors[0]}33, ${icon.colors[1]}22);border-color:${icon.colors[0]}66;color:${icon.colors[0]}` });
+  wrap.innerHTML = `<svg viewBox="0 0 24 24" width="${Math.round(size * .6)}" height="${Math.round(size * .6)}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${icon.svg}</svg>`;
+  return wrap;
+}
+
+function moduleBox(m, mi, style, isHub) {
+  const name = m.plan["Module or workflow"] || m.plan["ID"];
+  return el("section", { class: "module-box" + (isHub ? " hub" : ""), style, "data-module": String(mi) },
+    el("button", { class: "module-head", type: "button", onclick: () => navigate([mi]), title: "Open this module" },
+      el("span", { class: "module-title" }, moduleIcon(name), el("h3", {}, name)), m.plan["Status"] ? statusBadge(m.plan["Status"]) : null),
+    el("div", { class: "meta" }, [m.plan["ID"], m.plan["Category"]].filter(Boolean).join(" · ")),
+    m.plan["Purpose"] ? el("div", { class: "text" }, m.plan["Purpose"]) : null,
+    m.elements.length
+      ? el("div", { class: "components" }, m.elements.map(componentBox))
+      : el("div", { class: "empty" }, m.sheetName ? "No components tracked yet." : "No worksheet found for this module yet."));
+}
+
+function renderProject() {
+  const { modules, links } = state.model;
+  if (!modules.length) return [renderCrumbs(null), el("p", { class: "empty" }, "The Main Plan has no rows yet.")];
+  // The most connected module goes in the middle column; the others alternate left and right in Main Plan order.
+  const degree = modules.map(() => 0);
+  for (const l of links) if (l.from.moduleIndex !== l.to.moduleIndex) { degree[l.from.moduleIndex]++; degree[l.to.moduleIndex]++; }
+  const hub = degree.indexOf(Math.max(...degree));
+  const others = modules.map((_, i) => i).filter(i => i !== hub);
+  const rows = Math.max(1, Math.ceil(others.length / 2));
+  const boxes = [moduleBox(modules[hub], hub, `grid-column:2;grid-row:1 / span ${rows}`, true)];
+  others.forEach((mi, k) => boxes.push(moduleBox(modules[mi], mi, `grid-column:${k % 2 ? 3 : 1};grid-row:${Math.floor(k / 2) + 1}`, false)));
+  const map = el("div", { class: "map" }, boxes);
+  map.append(document.createElementNS(SVG_NS, "svg"));
+  map.lastChild.setAttribute("class", "links");
+  currentMap = map;
+  return [
+    renderCrumbs(null),
+    el("div", { class: "legend" },
+      el("b", {}, "Status and item counts"),
+      [["In design", "var(--st-design)"], ["Design validated", "var(--st-validated)"], ["Built", "var(--st-built)"], ["No status", "var(--st-none)"]]
+        .map(([label, color]) => el("span", {}, el("span", { class: "dot", style: `background:${color}` }), label)),
+      el("b", {}, "Arrows"),
+      el("span", {}, el("span", { class: "sample call" }), "calls, reads or writes"),
+      el("span", {}, el("span", { class: "sample use" }), "uses")),
+    el("div", { class: "legend" },
+      el("b", {}, "On hover"),
+      el("span", {}, el("span", { class: "swatch", style: "border-color:var(--link-out)" }), "it depends on this"),
+      el("span", {}, el("span", { class: "swatch", style: "border-color:var(--link-in)" }), "this depends on it"),
+      el("span", { class: "empty" }, "Click a component for its details, or a module title to drill down.")),
+    map
+  ];
+}
+
+/** Arrow between the borders of two rectangles, shifted sideways by offset so two-way links do not overlap. */
+function edgeLine(a, b, offset) {
+  const ca = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, cb = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+  const dx = cb.x - ca.x, dy = cb.y - ca.y, len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len * offset, ny = dx / len * offset;
+  const clip = (r, c, sx, sy) => {
+    const t = Math.min(sx ? (r.w / 2) / Math.abs(sx) : Infinity, sy ? (r.h / 2) / Math.abs(sy) : Infinity);
+    return { x: c.x + sx * t + nx, y: c.y + sy * t + ny };
+  };
+  const p1 = clip(a, ca, dx, dy), p2 = clip(b, cb, -dx, -dy);
+  const gap = 4 / len;
+  return { x1: p1.x + dx * gap, y1: p1.y + dy * gap, x2: p2.x - dx * gap, y2: p2.y - dy * gap };
+}
+
+function svgNode(tag, attrs) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+}
+
+function drawLinks() {
+  const map = currentMap;
+  if (!map || !map.isConnected) return;
+  const svg = map.querySelector("svg.links");
+  const origin = map.getBoundingClientRect();
+  const rectOf = node => { const r = node.getBoundingClientRect(); return { x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height }; };
+  svg.setAttribute("width", origin.width);
+  svg.setAttribute("height", origin.height);
+  svg.replaceChildren(svgNode("defs", {}));
+  for (const name of ["plain", "out", "in"]) {
+    const marker = svgNode("marker", { id: `head-${name}`, viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" });
+    marker.append(svgNode("path", { d: "M0,0 L10,5 L0,10 z", class: `head ${name}` }));
+    svg.firstChild.append(marker);
+  }
+  const line = (a, b, kind, tone, offset) =>
+    svg.append(svgNode("line", { ...edgeLine(a, b, offset), class: `link ${kind} ${tone}`, "marker-end": `url(#head-${tone === "faded" ? "plain" : tone})` }));
+
+  // Module-level arrows, one per direction; "call" wins over "use".
+  const moduleLinks = new Map();
+  for (const l of state.model.links) {
+    const a = l.from.moduleIndex, b = l.to.moduleIndex;
+    if (a === b) continue;
+    const key = `${a}>${b}`;
+    if (!moduleLinks.has(key) || l.kind === "call") moduleLinks.set(key, { a, b, kind: l.kind });
+  }
+  const hover = state.hover;
+  for (const { a, b, kind } of moduleLinks.values()) {
+    const boxA = map.querySelector(`[data-module="${a}"]`), boxB = map.querySelector(`[data-module="${b}"]`);
+    if (!boxA || !boxB) continue;
+    line(rectOf(boxA), rectOf(boxB), kind, hover ? "faded" : "plain", moduleLinks.has(`${b}>${a}`) ? 6 : 0);
+  }
+
+  // Component-level arrows for the hovered component.
+  map.querySelectorAll(".component").forEach(n => n.classList.remove("dep-out", "dep-in", "focus"));
+  svg.classList.toggle("on-top", !!hover);
+  if (!hover) return;
+  const nodeOf = e => map.querySelector(`.component[data-key="${e.key}"]`);
+  const self = nodeOf(hover);
+  if (self) self.classList.add("focus");
+  for (const l of state.model.links) {
+    if (l.from !== hover && l.to !== hover) continue;
+    const a = nodeOf(l.from), b = nodeOf(l.to);
+    if (!a || !b) continue;
+    const tone = l.from === hover ? "out" : "in";
+    (tone === "out" ? b : a).classList.add(tone === "out" ? "dep-out" : "dep-in");
+    line(rectOf(a), rectOf(b), l.kind, tone, 0);
+  }
+}
+
+window.addEventListener("resize", () => drawLinks());
+
+function renderModule(module, moduleIndex) {
+  const p = module.plan;
+  const folders = groupBy(module.elements, "Folder");
+  const rootElements = folders.get("") || [];
+  folders.delete("");
+  const folderNames = [...folders.keys()];
+  const filtered = state.filter.size ? folderNames.filter(f => visible(folders.get(f)).length) : folderNames;
+  return [
+    renderCrumbs(module),
+    el("section", { class: "intro" },
+      el("div", { style: "display:flex;justify-content:space-between;gap:12px;align-items:flex-start" },
+        el("span", { class: "module-title" }, moduleIcon(p["Module or workflow"], 40), el("h2", {}, p["Module or workflow"])), p["Status"] ? statusBadge(p["Status"]) : null),
+      el("dl", {},
+        [["ID", p["ID"]], ["Category", p["Category"]], ["Purpose", p["Purpose"]], ["Dependencies and flow", p["Dependencies and flow"]],
+         ["Next step or open decision", p["Next step or open decision"]], ["Source", p["Source"]],
+         ["Worksheet", module.sheetName || "None found. Name a worksheet like the module to track its elements."]]
+          .filter(([, v]) => v).map(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]))),
+    module.elements.length ? renderFilters(module.elements) : null,
+    module.elements.length ? progressBlock(visible(module.elements)) : el("p", { class: "empty" }, "No elements tracked yet for this module."),
+    folderNames.length ? el("div", { class: "section-title" }, `Folders (${filtered.length})`) : null,
+    folderNames.length ? el("div", { class: "grid" }, filtered.map(f => card({
+      title: f,
+      meta: `${folders.get(f).length} element${folders.get(f).length === 1 ? "" : "s"} · ${new Set(folders.get(f).map(e => e["Subfolder"]).filter(Boolean)).size} subfolder(s)`,
+      elements: folders.get(f),
+      onclick: () => navigate([moduleIndex, f])
+    }))) : null,
+    rootElements.length ? [el("div", { class: "section-title" }, "Directly under the module root"), elementsTable(rootElements)] : null
+  ];
+}
+
+function renderFolder(module, moduleIndex, folder) {
+  const inFolder = module.elements.filter(e => (e["Folder"] || "") === folder);
+  const subfolders = groupBy(inFolder, "Subfolder");
+  const direct = subfolders.get("") || [];
+  subfolders.delete("");
+  const names = [...subfolders.keys()];
+  const filtered = state.filter.size ? names.filter(s => visible(subfolders.get(s)).length) : names;
+  return [
+    renderCrumbs(module),
+    renderFilters(inFolder),
+    progressBlock(visible(inFolder)),
+    names.length ? el("div", { class: "section-title" }, `Subfolders (${filtered.length})`) : null,
+    names.length ? el("div", { class: "grid" }, filtered.map(s => card({
+      title: s,
+      meta: `${subfolders.get(s).length} element${subfolders.get(s).length === 1 ? "" : "s"}`,
+      elements: subfolders.get(s),
+      onclick: () => navigate([moduleIndex, folder, s])
+    }))) : null,
+    direct.length ? [el("div", { class: "section-title" }, names.length ? "Directly in this folder" : "Elements"), elementsTable(direct)] : null
+  ];
+}
+
+function renderSubfolder(module, folder, subfolder) {
+  const items = module.elements.filter(e => (e["Folder"] || "") === folder && (e["Subfolder"] || "") === subfolder);
+  return [renderCrumbs(module), renderFilters(items), progressBlock(visible(items)), el("div", { class: "section-title" }, "Elements"), elementsTable(items)];
+}
+
+const DETAIL_FIELDS = ["Description", "Category", "Status", "ID", "Path", "Folder", "Subfolder", "Input", "Output", "Depends on", "Items in design", "Items validated", "Items built", "Design"];
+
+function designLink(path) {
+  const parts = path.split("/");
+  if (!path.toLowerCase().endsWith(".md") || parts.some(part => !part || part === "." || part === ".." || /[:\\]/.test(part))) return path;
+  const href = "../../" + parts.map(encodeURIComponent).join("/");
+  return el("a", { href, target: "_blank", rel: "noopener" }, path);
+}
+
+function subElementCard(item) {
+  const fields = ["Input", "Output", "Path", "Depends on", "Design"].filter(key => item[key]);
+  return el("li", { class: "item-card" },
+    el("header", {},
+      el("h4", {}, item["Title"]),
+      statusBadge(statusOf(item))),
+    item["Description"] ? el("p", {}, item["Description"]) : null,
+    fields.length ? el("dl", {}, fields.map(key => [
+      el("dt", {}, key),
+      el("dd", {}, key === "Design" ? designLink(item[key]) : item[key])
+    ])) : null);
+}
+
+function renderDrawer(e) {
+  const close = () => { state.openElement = null; render(); };
+  return [
+    el("div", { class: "drawer-backdrop", onclick: close }),
+    el("aside", { class: "drawer", role: "dialog", "aria-modal": "true", "aria-label": e["Title"] || "Element" },
+      el("button", { class: "btn close", type: "button", onclick: close, title: "Close (Esc)", "aria-label": "Close" }, "✕"),
+      el("h2", {}, e["Title"] || "(untitled)"),
+      statusBadge(statusOf(e)),
+      el("section", { class: "items" },
+        el("h3", {}, "Items"),
+        progressBlock([e]),
+        e.subElements.length
+          ? el("ul", { class: "item-grid" }, e.subElements.map(subElementCard))
+          : el("p", { class: "empty" }, "No tracked items.")),
+      el("dl", {},
+        DETAIL_FIELDS.map(k => [
+          el("dt", {}, k),
+          el("dd", {}, e[k] ? (k === "Design" ? designLink(e[k]) : e[k]) : el("span", { class: "empty" }, "Not set"))
+        ]),
+        // Columns added to the workbook later are shown too, so nothing is hidden.
+        Object.keys(e).filter(k => !DETAIL_FIELDS.includes(k) && !["Title", "excelRow", "outlineLevel", "moduleIndex", "key", "subElements"].includes(k) && e[k])
+          .map(k => [el("dt", {}, k), el("dd", {}, e[k])]),
+        el("dt", {}, "Excel row"), el("dd", {}, String(e.excelRow))))
+  ];
+}
+
+function renderWelcome() {
+  return el("section", { class: "welcome" },
+    el("h2", {}, "Open InquisitorPlan.xlsx"),
+    el("p", {}, "Click Open workbook, or drop the workbook on this page. The file is read in your browser and is never uploaded or changed."),
+    storedHandle ? el("button", { class: "btn primary", type: "button", onclick: reopenStored }, `Reopen ${storedHandle.name}`) : null);
+}
+
+const mapResize = new ResizeObserver(() => drawLinks());
+
+function render() {
+  const nodes = [];
+  currentMap = null;
+  mapResize.disconnect();
+  if (state.error) nodes.push(el("div", { class: "error", role: "alert" }, state.error));
+  if (!state.model) nodes.push(renderWelcome());
+  else {
+    const [mi, folder, subfolder] = state.path;
+    const module = mi !== undefined ? state.model.modules[mi] : null;
+    if (!module) nodes.push(renderProject());
+    else if (folder === undefined) nodes.push(renderModule(module, mi));
+    else if (subfolder === undefined) nodes.push(renderFolder(module, mi, folder));
+    else nodes.push(renderSubfolder(module, folder, subfolder));
+    if (state.openElement) nodes.push(renderDrawer(state.openElement));
+  }
+  app.replaceChildren(...nodes.flat(Infinity).filter(Boolean));
+  if (currentMap) { drawLinks(); mapResize.observe(currentMap); }
+  document.getElementById("reloadBtn").hidden = !state.model;
+  document.getElementById("sourceInfo").textContent = state.model
+    ? `${state.fileName} · read at ${state.loadedAt.toLocaleTimeString()}` : "";
+}
+
+/* ---------- Opening, remembering, and reloading the workbook ---------- */
+
+let currentHandle = null;
+let storedHandle = null;
+
+function idb(mode, fn) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("inquisitor-project-map", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("handles");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction("handles", mode);
+      const req = fn(tx.objectStore("handles"));
+      tx.oncomplete = () => resolve(req && req.result);
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+}
+
+async function loadFile(file) {
+  try {
+    const sheets = await readWorkbook(await file.arrayBuffer());
+    const model = buildModel(sheets);
+    const keepPath = state.model && state.path.length && model.modules[state.path[0]] ? state.path : [];
+    const statuses = new Set(model.modules.flatMap(m => m.elements.map(statusOf)));
+    const filter = new Set([...state.filter].filter(s => statuses.has(s)));
+    Object.assign(state, { model, fileName: file.name, loadedAt: new Date(), error: "", path: keepPath, filter, openElement: null });
+  } catch (err) {
+    state.error = `Could not read ${file.name}: ${err.message}`;
+    if (/lock|NotReadable/i.test(err.name + err.message)) state.error += "\nIf Excel is saving the file, wait a moment and reload.";
+  }
+  render();
+}
+
+async function useHandle(handle) {
+  currentHandle = handle;
+  storedHandle = handle;
+  try { await idb("readwrite", s => s.put(handle, "workbook")); } catch { /* remembering is optional */ }
+  await loadFile(await handle.getFile());
+}
+
+async function openWorkbook() {
+  if (window.showOpenFilePicker) {
+    try {
+      const [handle] = await window.showOpenFilePicker({
+        types: [{ description: "Excel workbook", accept: { "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] } }]
+      });
+      await useHandle(handle);
+    } catch (err) { if (err.name !== "AbortError") { state.error = err.message; render(); } }
+  } else {
+    document.getElementById("fileInput").click();
+  }
+}
+
+async function reopenStored() {
+  try {
+    if ((await storedHandle.queryPermission({ mode: "read" })) !== "granted" &&
+        (await storedHandle.requestPermission({ mode: "read" })) !== "granted") return;
+    await useHandle(storedHandle);
+  } catch (err) { state.error = `Could not reopen the workbook: ${err.message}`; render(); }
+}
+
+document.getElementById("openBtn").addEventListener("click", openWorkbook);
+document.getElementById("reloadBtn").addEventListener("click", async () => {
+  if (currentHandle) {
+    try { await loadFile(await currentHandle.getFile()); }
+    catch (err) { state.error = `Could not reload: ${err.message}`; render(); }
+  } else openWorkbook();
+});
+document.getElementById("fileInput").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (file) { currentHandle = null; loadFile(file); }
+  e.target.value = "";
+});
+document.addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drag"); });
+document.addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("drag"); });
+document.addEventListener("drop", async e => {
+  e.preventDefault();
+  document.body.classList.remove("drag");
+  const item = e.dataTransfer.items && e.dataTransfer.items[0];
+  const file = e.dataTransfer.files[0];
+  const pendingHandle = item && item.getAsFileSystemHandle ? item.getAsFileSystemHandle() : null;
+  const handle = pendingHandle ? await pendingHandle.catch(() => null) : null;
+  if (handle && handle.kind === "file") return useHandle(handle);
+  if (file) { currentHandle = null; loadFile(file); }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && state.openElement) { state.openElement = null; render(); } });
+
+(async () => {
+  try { storedHandle = (await idb("readonly", s => s.get("workbook"))) || null; } catch { storedHandle = null; }
+  render();
+})();
+</script>
+</body>
+</html>

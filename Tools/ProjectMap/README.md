@@ -2,11 +2,13 @@
 
 [ProjectMap.html](ProjectMap.html) is an interactive, read-only map of the project. It is built from [InquisitorPlan.xlsx](../../InquisitorPlan.xlsx) each time the page reads the workbook. The workbook stays the only source of truth: edit the Excel, then click **Reload**.
 
+[ProjectMapDetails.html](ProjectMapDetails.html) uses the same layout and controls. Its component panel adds a box for each item grouped under the component in Excel, including the item's status, description, available contract fields, and design link.
+
 This is a development tool, not part of the Inquisitor product. The owner approved writing it as plain JavaScript in one HTML file, with no build step and no dependencies, as an exception to the TypeScript rule for product code.
 
 ## Use
 
-1. Open `ProjectMap.html` in Microsoft Edge or Google Chrome. Double-clicking the file works.
+1. Open either HTML file in Microsoft Edge or Google Chrome. Double-clicking the file works.
 2. Click **Open workbook** and choose `InquisitorPlan.xlsx`, or drop the workbook on the page.
 3. On the project page, hover a component to see its own links. Click a module title to drill down to its folders and subfolders. Click a component or element to see all its columns. Use the breadcrumb to go back. Inside a module, use the status chips to filter.
 4. After you save the workbook, click **Reload**. The page reads the same file again and keeps your current location.
@@ -27,6 +29,7 @@ The workbook is read inside the browser. It is never uploaded, and the page neve
 | Folder | One card per **Subfolder**, then the elements with no subfolder. | Same worksheet |
 | Subfolder | The elements in that subfolder. | Same worksheet |
 | Element | Every column of the row and its Excel row number. | One row |
+| Element in the detailed map | The component details and item boxes. For example, **Auspex → Helpers** shows `buildFinalPrompt`. | Component row and its grouped item rows |
 
 ## Workbook conventions the page relies on
 
@@ -34,10 +37,10 @@ Renaming these headers or sheets breaks the map. Update this README and the page
 
 - **Main Plan:** the first sheet with a header row containing `ID`, `Module or workflow`, and `Status`. The page also reads `Category`, `Purpose`, `Dependencies and flow`, `Next step or open decision`, and `Source`.
 - **Module worksheets:** any sheet with a header row containing `Folder`, `Subfolder`, `Title`, and `Status`. The page also reads `Path`, `Category`, `Description`, `Input`, `Output`, `Depends on`, `ID`, `Items in design`, `Items validated`, and `Items built`.
-- **Item counts:** the three `Items …` columns hold numbers. A component shows "N *category*s: x built · y validated · z in design", using its **Category** as the noun. Folder and module totals add up their rows. An empty or non-numeric cell counts as 0, and all three numbers are always shown. The row's Status appears as a coloured dot before the component's name. [Global project design](../../InstructionForAI/DesignPerModule/GlobalProjectDesign.md#module-worksheets) owns the rule that each row holds one kind of item and that the agent keeps the counts current.
+- **Item counts:** the three `Items …` columns hold numbers. A component shows "N *category*s: x built · y validated · z in design", using its **Category** as the noun. Folder and module totals add up their rows. An empty or non-numeric cell counts as 0, and all three numbers are always shown. The row's Status appears as a coloured dot before the component's name. [Global project design](../../backend/DesignPerModule/GlobalProjectDesign.md#module-worksheets) owns the rule that each row holds one kind of item and that the agent keeps the counts current.
 - **Arrows:** read from **Depends on**. Each sentence that starts with *Calls*, *Reads*, or *Writes* draws a solid arrow from this row to every row ID it mentions, such as `LIB-03`. A sentence that starts with *Uses* or *Hosts* draws a dashed arrow. Other sentences, such as *Called by …* or *Serves …*, are not drawn. The most connected module is placed in the middle.
 - **Matching:** a module sheet belongs to the Main Plan row whose `Module or workflow` equals the sheet name, ignoring case, extra spaces, and text in brackets. For example, `Inquisitor Main (main)` matches the sheet `Inquisitor Main`. A module with no matching sheet shows "No worksheet found".
-- **Rows:** every non-empty row below the header is read, whether or not it is inside the Excel table. Folders and subfolders appear in workbook row order. Other sheets, such as Markdown, are ignored.
+- **Rows:** Main Plan reads non-empty rows below its header. Module views read component summary rows with an **ID**. The detailed map associates the grouped rows below each summary with that component, including rows collapsed in Excel. Folders, subfolders, and item boxes appear in workbook row order. Other worksheets, such as Markdown, are ignored.
 - **Statuses:** counts use the exact Status text. An empty Status is counted as "No status". Colors follow keywords: *validated* is blue, *design* is amber, *progress*, *building* or *implement* is purple, *built*, *done*, *complete*, *tested* or *released* is green, and anything else is grey.
 
 ## Limits

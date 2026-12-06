@@ -23,7 +23,7 @@ Use this check for the specific feature, function, or module scope that will be 
 
 If a material point is open, keep the affected row **In design** and state what needs a decision. When the check is complete, give the owner a short synthesis covering the scope, input and output, behavior, dependencies, and how the work will be verified. State that you consider the design ready for approval and ask for approval. Set the affected workbook row to **Design validated** only after the owner approves. If a material decision changes, return the affected scope to **In design** and review it again.
 
-Start building after the design is validated and the owner authorizes implementation. The owner can explicitly authorize a named build step before validation. That exception applies to the authorized scope, and the design status still reflects whether the owner has validated it. Use [Build instructions](../Architecture&CodePractices/BuildInstructions.md) for the implementation and verification steps.
+Start building after the design is validated and the owner authorizes implementation. The owner can explicitly authorize a named build step before validation. That exception applies to the authorized scope, and the design status still reflects whether the owner has validated it. Use [Build instructions](../../InstructionForAI/Architecture&CodePractices/BuildInstructions.md) for the implementation and verification steps.
 
 ## Languages and formats
 
@@ -37,7 +37,7 @@ Use the [Shared](Shared/Shared.md) module for project-wide types and shared data
 
 ## Engineering references
 
-For significant TypeScript functions, follow the [modular function architecture guide](../Architecture&CodePractices/modular-function-architecture/SKILL.md) within the existing layers. For wider engineering work, consult the [engineering quality guide](../Architecture&CodePractices/IngeneringQuality/SKILL.md) and open the references that match the task.
+For significant TypeScript functions, follow the [modular function architecture guide](../../InstructionForAI/Architecture&CodePractices/modular-function-architecture/SKILL.md) within the existing layers. For wider engineering work, consult the [engineering quality guide](../../InstructionForAI/Architecture&CodePractices/IngeneringQuality/SKILL.md) and open the references that match the task.
 
 ## Design documentation
 
@@ -49,7 +49,7 @@ Each fact has one home: the most detailed level that owns it. Higher levels summ
 | --- | --- | --- | --- |
 | Component document (`<Module>/<Component>.md`) | Everything decided about one component: types and fields, logic, failure behavior, dependencies, verification, and open decisions. | Full detail. The source of truth for the component. | Any decision about the component changes. |
 | Module document (`<Module>/<Module>.md`) | Module purpose, Components table, public contract with Inquisitor Main, decisions that span several components, module dependencies, and module-level open decisions. | One line per component. Full detail only for the public contract and cross-component decisions. | The component list, the public contract, or a cross-component decision changes. |
-| Module worksheet row | One row per component: short description, input and output type names, dependency IDs, status, item counts, and design link. | One or two sentences. Type names, not fields. | The status, counts, input or output types, dependencies, or description no longer match the component document. |
+| Module worksheet rows | A component summary followed by its tracked items. The summary records the component's description, type names, dependencies, status, counts, and design link. | Each item has a name, one short description, and its own status. Type names only. | The item list or the component summary no longer matches the component document. |
 | Main Plan row | One row per module or cross-module workflow: purpose, dependencies and flow, status, and next decision. | A short paragraph. No component details. | The module's purpose, dependencies, status, or next decision changes. |
 | Markdown worksheet | The map of documents the agent reads and how they link. | One row per document: its role and when to read it, not its content. | A document is added, removed, moved, or renamed, or its role or links change. |
 | Root README | Project objective, module overview, tools, and how to install and run the project once that exists. | One line per module. No component details. | A module is added, removed, or renamed, a module's purpose or external dependencies change, or the project's organization, configuration, or commands change. |
@@ -58,7 +58,7 @@ Do not copy fields, logic, or decisions to a higher level. Link to the document 
 
 ### Design folders and component template
 
-Keep the detailed design for each module in its own folder in this directory, for example `Auspex/`. The folder holds the module's entry document, named after the module (such as `Auspex/Auspex.md`), and one design document per component (such as `Auspex/CallFunctions.md`). The module document links to each component document from its Components table and keeps the decisions that span several components: purpose, public contract, and dependencies. Each component document records its own decisions. Confirm each filename with the owner before creating the file, following [AGENTS.md](../../AGENTS.md). Use the same names, IDs, paths, and statuses as the workbook. The workbook is the project map. The Markdown explains the decisions and contracts in detail.
+Keep the detailed design for each module in its own folder under `backend/DesignPerModule/`, for example `Auspex/`. The folder holds the module's entry document, named after the module (such as `Auspex/Auspex.md`), and one design document per component (such as `Auspex/CallFunctions.md`). The module document links to each component document from its Components table and keeps the decisions that span several components: purpose, public contract, and dependencies. Each component document records its own decisions. Confirm each filename with the owner before creating the file, following [AGENTS.md](../../AGENTS.md). Use the same names, IDs, paths, and statuses as the workbook. The workbook is the project map. The Markdown explains the decisions and contracts in detail.
 
 Start each component document from this template. Its sections follow the design-ready check, so a component is ready for approval when every section is complete. Write "Open" for a section that is not yet decided.
 
@@ -95,14 +95,16 @@ Use one row per top-level module, major project area, or cross-module workflow t
 
 ### Module worksheets
 
-The workbook has one sheet each for Inquisitor Main, Shared, Auspex, Librarium, Imperial Light, and Adeptus Financiorum. Use one row per component group, such as all call functions, rather than one row per function or file. Each component group usually maps to one folder. Add rows as the owner agrees on new groups to track.
+The workbook has one sheet each for Inquisitor Main, Shared, Auspex, Librarium, Imperial Light, and Adeptus Financiorum. Give each component group a summary row with a stable **ID**. List its tracked functions, types, prompts, scripts, or other items immediately below it. Indent each item **Title** and group the detail rows with Excel's outline so they can be expanded or collapsed together.
+
+Use the item's documented name or a short descriptive title if its identifier is still open. Enter a one-sentence **Description**, the item's own **Status**, and its **Design** source. Record its **Path** when agreed. Leave the component **ID** and item count columns blank on detail rows. Add detail when the design or implementation identifies a specific item. Keep open component plans at the summary level until there are items to list.
 
 | Column | Content |
 | --- | --- |
 | Folder | First directory level below the module root. Leave it empty for a file directly under that root. |
 | Subfolder | Second directory level below the module root. Leave it empty when absent. |
 | Path | Full repository-relative path, including any deeper folders and the filename. Leave it empty until agreed. |
-| Category | Element kind, such as Function, Type, Script, or Database. |
+| Category | Element kind, such as Function, Helper, Type, Script, or Database. Use Helper for functions called internally by components of the same module. |
 | Title | Agreed name of the element. Use the exact identifier when one exists. |
 | Description | What the element does and when it is used, in one or two sentences. The design document holds the details. |
 | Input | Data or arguments it receives, by type name when agreed. Fields stay in the design document. |
@@ -117,7 +119,7 @@ The workbook has one sheet each for Inquisitor Main, Shared, Auspex, Librarium, 
 
 Each component row holds one kind of item, recorded in **Category**: for example only functions or only prompts. Its folder holds only that kind. If a group would mix kinds, split it into separate rows and folders. The three item counts refer to that kind, and each item is counted in exactly one of them.
 
-The agent keeps the counts current in the same task as the change. Move an item from **Items in design** to **Items validated** when the owner approves its design. Move it to **Items built** once it is built and its tests pass. Add an item to **Items in design** when the owner agrees to add it.
+Update the item status and its component counts together. Count an agreed item under **Items in design** while it is in design. Move it to **Items validated** when the owner approves its design, then to **Items built** once it is built and its tests pass.
 
 Write **Depends on** as short sentences that start with a verb. Sentences that start with Calls, Reads, Writes, Uses, or Hosts describe what this row depends on. The [project map](../../Tools/ProjectMap/README.md) draws its arrows from the IDs in those sentences. Sentences that describe the reverse direction, such as Called by or Used by, help readers but are not drawn, so record each dependency on the row that depends on the other.
 

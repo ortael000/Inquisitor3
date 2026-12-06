@@ -1,6 +1,6 @@
 # Librarium
 
-Status: In design · Language: TypeScript · Database: SQLite · Proposed root folder: `Librarium/`
+Status: In design · Language: TypeScript · Database: SQLite · Root folder: `backend/Librarium/`
 
 ## Purpose
 
@@ -24,11 +24,9 @@ Stores the results of Auspex and Adeptus Financiorum and makes them available fo
 ## Dependencies
 
 - Uses: GlobalType from Shared (types only).
-- External: SQLite through a Node library (open).
+- External: SQLite through Node's built-in `node:sqlite`. The sentiment storage workflow has been verified on Node 22.17.1.
 
 ## Open decisions
 
-1. First tables: probably one for Auspex results and one for market data.
-2. How table changes are handled once data exists: rebuild or migrate.
-3. SQLite library.
-4. Location of the database file.
+1. Define the market-data table after Shared defines the market-data record.
+2. Decide the backup approach before operating on production data.

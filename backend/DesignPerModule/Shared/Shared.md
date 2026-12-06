@@ -13,7 +13,7 @@ Holds what every module shares: the global types, the company list, and the sect
 | Component | Design | Proposed folder | Responsibility | Workbook ID |
 |---|---|---|---|---|
 | GlobalType | [GlobalType.md](GlobalType.md) | `types/` | Types shared by several modules, such as the company, the sector, and the stored research results. Librarium's tables follow these types. | SHR-01 |
-| Companies | [Companies.md](Companies.md) | `Companies/` | The list of companies to research and track, and the sector list (`Sectors.ts`) from which the `Sector` type is derived. | SHR-02 |
+| Value List | [ValueList.md](ValueList.md) | `ValueList/` | The company list (`Companies.ts`) and the sector list (`Sectors.ts`) from which the `Sector` type is derived. | SHR-02 |
 
 ## Rules
 
@@ -26,7 +26,3 @@ Holds what every module shares: the global types, the company list, and the sect
 
 - Uses: nothing.
 - Used by: Inquisitor Main, Auspex, Librarium, Adeptus Financiorum, and Imperial Light (type-only imports).
-
-## Open decisions
-
-1. If the company list becomes a Librarium table (open decision in [Companies](Companies.md)), it leaves Shared and only its type stays here.
