@@ -1,3 +1,4 @@
 /backend/.env.local
 /backend/Librarium/Database/librarium.sqlite
 /backend/Librarium/Database/librarium.sqlite-*
+/node_modules/

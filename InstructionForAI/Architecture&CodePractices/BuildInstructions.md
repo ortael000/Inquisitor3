@@ -2,7 +2,7 @@
 
 ## Before building
 
-Read the approved design for the requested work and the closest README. Check the relevant row in [InquisitorPlan.xlsx](../../InquisitorPlan.xlsx) against the [design-ready check](../../backend/DesignPerModule/GlobalProjectDesign.md#design-ready-check). Start when the design is validated and the owner has authorized implementation. If the owner explicitly authorizes a build step before validation, record the scope of that exception and the open decisions.
+Read the approved design for the requested work and the closest README. Check the relevant row in [InquisitorPlan.xlsx](../../InquisitorPlan.xlsx) against the [design-ready check](../DesignPerModule/GlobalProjectDesign.md#design-ready-check). Start when the design is validated and the owner has authorized implementation. If the owner explicitly authorizes a build step before validation, record the scope of that exception and the open decisions.
 
 Confirm the expected input and output types, logic, dependencies, and acceptance criteria. Inspect the affected code, existing contracts, and tests. Raise any ambiguity that would change the approved scope or behavior before implementing it.
 
