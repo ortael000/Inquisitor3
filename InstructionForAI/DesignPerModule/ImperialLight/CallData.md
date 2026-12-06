@@ -17,7 +17,7 @@ Open.
 
 ## Dependencies
 
-- Calls: Inquisitor Main MainApp (MAIN-01) through its local API for all data, including the company, sector, and sentiment lists.
+- Calls: The Emperor MainApp (EMP-01) through its local API for all data, including the company, sector, and sentiment lists.
 - Uses: GlobalType (SHR-01), through type-only imports.
 
 ## Verification

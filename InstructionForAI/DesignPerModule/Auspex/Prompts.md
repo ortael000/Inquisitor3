@@ -1,6 +1,6 @@
 # Prompts (Auspex)
 
-Status: Design validated · Workbook ID: AUS-03 · Folder: `backend/Auspex/Prompts/`
+Status: Built · Design validated by the owner · Workbook ID: AUS-03 · Folder: `backend/Auspex/Prompts/`
 Module: [Auspex](Auspex.md)
 
 ## Purpose and scope
@@ -28,7 +28,7 @@ The prompt texts used by the call functions. Each prompt targets one industry se
 
 | Prompt identifier | Sector | Analysis type | Expected output | Status |
 |---|---|---|---|---|
-| [`nasdaq-ai.sentiment`](../../../backend/Auspex/Prompts/nasdaq-ai.sentiment.md) | `nasdaq-ai` | `sentiment` | [`SentimentResult`](../Shared/GlobalType.md#analysis-result-types) | Design validated |
+| [`nasdaq-ai.sentiment`](../../../backend/Auspex/Prompts/nasdaq-ai.sentiment.md) | `nasdaq-ai` | `sentiment` | [`SentimentResult`](../Shared/GlobalType.md#analysis-result-types) | Built |
 
 ## Logic and behavior
 

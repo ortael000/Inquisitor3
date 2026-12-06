@@ -23,7 +23,7 @@ One call function per AI provider. Each takes one prompt, one company, and one t
 ## Dependencies
 
 - Calls [Helpers](Helpers.md) (AUS-04) to assemble the prompt.
-- Uses: Prompts (AUS-03), EnvVariable (AUS-05), and GlobalType (SHR-01).
+- Uses: Prompts (AUS-03), EnvVariable (AUS-05), GlobalType (SHR-01), and Value List (SHR-02), whose `SECTORS` list checks the prompt identifier.
 - External: the DeepSeek API and its `deepseek_web_search` tool.
 
 ## Verification

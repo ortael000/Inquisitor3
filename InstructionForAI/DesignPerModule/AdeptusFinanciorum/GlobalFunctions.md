@@ -19,7 +19,7 @@ Open.
 
 - Calls: Call functions (ADF-01).
 - Uses: GlobalType (SHR-01).
-- Called by: Scripts (MAIN-02), which pass the companies.
+- Called by: Scripts (EMP-02), which pass the companies.
 
 ## Verification
 

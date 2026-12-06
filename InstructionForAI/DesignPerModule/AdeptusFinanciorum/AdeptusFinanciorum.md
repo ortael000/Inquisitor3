@@ -4,7 +4,7 @@ Status: In design · Language: TypeScript · Proposed root folder: `backend/Adep
 
 ## Purpose
 
-Collects regular stock and market data from a market data API so that Inquisitor Main can store it in Librarium. Built on the same pattern as Auspex.
+Collects regular stock and market data from a market data API so that The Emperor can store it in Librarium. Built on the same pattern as Auspex.
 
 ## Components
 

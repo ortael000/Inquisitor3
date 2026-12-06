@@ -1,7 +1,7 @@
-# MainApp (Inquisitor Main)
+# MainApp (The Emperor)
 
-Status: In design · Workbook ID: MAIN-01 · Proposed folder: `backend/InquisitorMain/MainApp/`
-Module: [Inquisitor Main](InquisitorMain.md)
+Status: In design · Workbook ID: EMP-01 · Proposed folder: `backend/TheEmperor/MainApp/`
+Module: [The Emperor](TheEmperor.md)
 
 ## Purpose and scope
 

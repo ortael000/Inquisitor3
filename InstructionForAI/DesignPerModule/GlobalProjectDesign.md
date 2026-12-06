@@ -41,6 +41,8 @@ For significant TypeScript functions, follow the [modular function architecture 
 
 ## Design documentation
 
+The design documents and [InquisitorPlan.xlsx](../../InquisitorPlan.xlsx) are a snapshot of the project as it stands: what is planned, what is in design, what the owner has validated, what is built, and what is tested. They are not a roadmap. Do not record next steps, priorities, schedules, or to-do items in them. An undecided point belongs in the **Open decisions** section of the design document that owns it, stated as what is undecided rather than as a task.
+
 ### Documentation levels
 
 Each fact has one home: the most detailed level that owns it. Higher levels summarize it in a sentence or a name and link down to it. Record an approved design change at its home in the same task, then update a higher level only if what that level says is no longer true. A change inside one component usually stops at its component document and its worksheet row.
@@ -48,9 +50,9 @@ Each fact has one home: the most detailed level that owns it. Higher levels summ
 | Level | Holds | Detail expected | Update when |
 | --- | --- | --- | --- |
 | Component document (`<Module>/<Component>.md`) | Everything decided about one component: types and fields, logic, failure behavior, dependencies, verification, and open decisions. | Full detail. The source of truth for the component. | Any decision about the component changes. |
-| Module document (`<Module>/<Module>.md`) | Module purpose, Components table, public contract with Inquisitor Main, decisions that span several components, module dependencies, and module-level open decisions. | One line per component. Full detail only for the public contract and cross-component decisions. | The component list, the public contract, or a cross-component decision changes. |
+| Module document (`<Module>/<Module>.md`) | Module purpose, Components table, public contract with The Emperor, decisions that span several components, module dependencies, and module-level open decisions. | One line per component. Full detail only for the public contract and cross-component decisions. | The component list, the public contract, or a cross-component decision changes. |
 | Module worksheet rows | A component summary followed by its tracked items. The summary records the component's description, type names, dependencies, status, counts, and design link. | Each item has a name, one short description, and its own status. Type names only. | The item list or the component summary no longer matches the component document. |
-| Main Plan row | One row per module or cross-module workflow: purpose, dependencies and flow, status, and next decision. | A short paragraph. No component details. | The module's purpose, dependencies, status, or next decision changes. |
+| Main Plan row | One row per module or cross-module workflow: purpose, dependencies and flow, and status. | A short paragraph. No component details. | The module's purpose, dependencies, or status changes. |
 | Markdown worksheet | The map of documents the agent reads and how they link. | One row per document: its role and when to read it, not its content. | A document is added, removed, moved, or renamed, or its role or links change. |
 | Root README | Project objective, module overview, tools, and how to install and run the project once that exists. | One line per module. No component details. | A module is added, removed, or renamed, a module's purpose or external dependencies change, or the project's organization, configuration, or commands change. |
 
@@ -104,12 +106,11 @@ Use one row per top-level module, major project area, or cross-module workflow t
 | Purpose | What it is for, what it contains, and its agreed main language if applicable. |
 | Dependencies and flow | Which modules or external services it relies on, why, and how information moves between them. |
 | Status | One of the [status values](#status-values). |
-| Next step or open decision | The next design step or the decision still needed. |
 | Source | Repository-relative path to the relevant design Markdown when it exists. |
 
 ### Module worksheets
 
-The workbook has one sheet each for Inquisitor Main, Shared, Auspex, Librarium, Imperial Light, and Adeptus Financiorum. Give each component group a summary row with a stable **ID**. List its tracked functions, types, prompts, scripts, or other items immediately below it. Indent each item **Title** and group the detail rows with Excel's outline so they can be expanded or collapsed together.
+The workbook has one sheet each for The Emperor, Shared, Auspex, Librarium, Imperial Light, and Adeptus Financiorum. Give each component group a summary row with a stable **ID**. List its tracked functions, types, prompts, scripts, or other items immediately below it. Indent each item **Title** and group the detail rows with Excel's outline so they can be expanded or collapsed together.
 
 Use the item's documented name or a short descriptive title if its identifier is still open. Enter a one-sentence **Description**, the item's own **Status**, and its **Design** source. Record its **Path** when agreed. Leave the component **ID** and item count columns blank on detail rows. Add detail when the design or implementation identifies a specific item. Keep open component plans at the summary level until there are items to list.
 

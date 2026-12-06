@@ -20,9 +20,9 @@ Holds what every module shares: the global types, the sentiment ratings (`SENTIM
 - Shared imports nothing from any other module.
 - Shared holds only types and constant data. It has no code with side effects, no file, network, or database access, and no Node-only dependency, so Imperial Light can import it in the browser.
 - Each shared type and list is defined once here. Modules import it and never keep a copy.
-- At runtime, only Inquisitor Main reads the company list: Scripts pass the companies to Auspex and Adeptus Financiorum as input, and MainApp serves the list to Imperial Light.
+- At runtime, only The Emperor reads the company list: Scripts pass the companies to Auspex and Adeptus Financiorum as input, and MainApp serves the list to Imperial Light.
 
 ## Dependencies
 
 - Uses: nothing.
-- Used by: Inquisitor Main, Auspex, Librarium, Adeptus Financiorum, and Imperial Light (type-only imports).
+- Used by: The Emperor, Auspex, Librarium, Adeptus Financiorum, and Imperial Light (type-only imports).

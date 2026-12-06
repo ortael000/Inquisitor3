@@ -4,7 +4,7 @@ Status: In design · Language: TypeScript · Root folder: `backend/Auspex/`
 
 ## Purpose
 
-Gathers company analyses by sending prompts to an AI API that searches the web. The module is self-contained: Inquisitor Main calls its public global functions and receives typed results to store in Librarium. Market data such as stock prices and Forex rates belongs to Adeptus Financiorum, not Auspex.
+Gathers company analyses by sending prompts to an AI API that searches the web. The module is self-contained: The Emperor calls its public global functions and receives typed results to store in Librarium. Market data such as stock prices and Forex rates belongs to Adeptus Financiorum, not Auspex.
 
 ## Components
 
@@ -13,17 +13,17 @@ Gathers company analyses by sending prompts to an AI API that searches the web. 
 | Component | Design | Proposed folder | Responsibility | Workbook ID |
 |---|---|---|---|---|
 | Call functions | [CallFunctions.md](CallFunctions.md) | `CallFunctions/` | One call function per AI provider, starting with DeepSeek. Take one prompt, one company, and one time window, call the AI API, verify the answer, and return a typed result. | AUS-01 |
-| Global functions | [GlobalFunctions.md](GlobalFunctions.md) | `GlobalFunctions/` | Run a call function with a given prompt and time window for each company in a given list. Public entry point of the module. | AUS-02 |
+| Global functions | [GlobalFunctions.md](GlobalFunctions.md) | `GlobalFunctions/` | Run a call function with a given prompt and time window for each company in a given list, with a few calls running in parallel up to a fixed limit. Public entry point of the module. | AUS-02 |
 | Prompts | [Prompts.md](Prompts.md) | `Prompts/` | Prompt texts, one Markdown file per industry sector and analysis type. | AUS-03 |
 | Helpers | [Helpers.md](Helpers.md) | `Helpers/` | Internal helpers. `buildFinalPrompt` assembles the text sent to the provider. | AUS-04 |
 | EnvVariable | [EnvVariable.md](EnvVariable.md) | `EnvVariable/` | Reads and validates `DEEPSEEK_API_KEY` from the backend process environment. | AUS-05 |
 
-## Contract with Inquisitor Main
+## Contract with The Emperor
 
 - **Input** includes a prompt identifier (`<sector>.<analysisType>`), a time window in days (`windowDays`), and a list of [`Company` records](../Shared/GlobalType.md#company).
 - **Output:** a `RunResult<SentimentResult>` holding the list of `SentimentResult` and the list of companies that failed. `RunResult`, `RunFailure`, and `SentimentResult` are defined in [GlobalType](../Shared/GlobalType.md) (`backend/Shared/types/RunResultTypes.ts` and `AnalysisResultTypes.ts`) because they cross module boundaries. Each result records the `promptId` and `model` that produced it.
 - **Stop cases:** a missing API key, or DeepSeek rejecting the key (HTTP 401) or reporting no credit (HTTP 402), stops the whole run with one error instead of returning a run result, as described in [Global functions](GlobalFunctions.md).
-- Inquisitor Main's Scripts run each prompt twice, once with a 3-day window and once with a 14-day window, so the sentiment can be compared over time. Auspex runs whatever window it receives.
+- The Emperor's Scripts run each prompt twice, once with a 3-day window and once with a 14-day window, so the sentiment can be compared over time. Auspex runs whatever window it receives.
 
 ## Agreed decisions
 
@@ -35,7 +35,7 @@ Gathers company analyses by sending prompts to an AI API that searches the web. 
 
 ## Dependencies
 
-- Uses: GlobalType (SHR-01) from Shared, for the company and result types. Auspex receives the companies to research as input and never reads the company list itself.
+- Uses: GlobalType (SHR-01) from Shared, for the company and result types and the `SENTIMENTS` list, and Value List (SHR-02), for the `SECTORS` list that checks prompt identifiers. Auspex receives the companies to research as input and never reads the company list itself.
 - External: the DeepSeek API with its web search tool.
 
 ## Open decisions

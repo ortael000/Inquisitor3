@@ -19,8 +19,8 @@ Call initialization before using these functions. Writes use a transaction. A re
 ## Dependencies
 
 - Reads and writes: The Database (LIB-01).
-- Uses: GlobalType (SHR-01).
-- Called by: Inquisitor Main MainApp (MAIN-01) and Scripts (MAIN-02).
+- Uses: GlobalType (SHR-01) and Value List (SHR-02), whose `SECTORS` list checks the sector of each stored row.
+- Called by: The Emperor MainApp (EMP-01) and Scripts (EMP-02).
 
 ## Verification
 

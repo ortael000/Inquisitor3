@@ -9,7 +9,7 @@ Functions that create and initialize the tables. A table's columns match the Glo
 
 ## Inputs, outputs, and types
 
-`initializeLibrarium(databasePath: string): void` takes a file path and creates its parent directory as needed. Inquisitor Main calls it before reading or writing.
+`initializeLibrarium(databasePath: string): void` takes a file path and creates its parent directory as needed. The Emperor calls it before reading or writing.
 
 ## Logic and behavior
 

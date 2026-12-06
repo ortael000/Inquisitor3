@@ -4,7 +4,7 @@ Status: In design · Language: TypeScript · Database: SQLite · Root folder: `b
 
 ## Purpose
 
-Stores the results of Auspex and Adeptus Financiorum and makes them available for retrieval. Only Inquisitor Main calls it.
+Stores the results of Auspex and Adeptus Financiorum and makes them available for retrieval. Only The Emperor calls it.
 
 ## Components
 
@@ -23,7 +23,7 @@ Stores the results of Auspex and Adeptus Financiorum and makes them available fo
 
 ## Dependencies
 
-- Uses: GlobalType from Shared (types only).
+- Uses: GlobalType from Shared, including the `SENTIMENTS` list, and the `SECTORS` list from Value List. Both lists are read at runtime to check results.
 - External: SQLite through Node's built-in `node:sqlite`. The project requires Node.js 22.18 or later, as stated in the root README. The sentiment storage workflow was first verified on Node 22.17.1, before the latest changes.
 
 ## Open decisions

@@ -1,7 +1,7 @@
-# Scripts (Inquisitor Main)
+# Scripts (The Emperor)
 
-Status: In design · Workbook ID: MAIN-02 · Proposed folder: `backend/InquisitorMain/Scripts/`
-Module: [Inquisitor Main](InquisitorMain.md)
+Status: In design · Workbook ID: EMP-02 · Proposed folder: `backend/TheEmperor/Scripts/`
+Module: [The Emperor](TheEmperor.md)
 
 ## Purpose and scope
 
@@ -16,7 +16,7 @@ Open. The research script receives a `RunResult<SentimentResult>` from Auspex ([
 
 ## Logic and behavior
 
-- **Research:** run each Auspex prompt twice on the company list, once with a 3-day window and once with a 14-day window, so the sentiment can be compared over time. Pass each complete result, including its rationale, to Librarium for storage.
+- **Research:** run each Auspex prompt twice on the company list, once with a 3-day window and once with a 14-day window, so the sentiment can be compared over time. Start one Auspex run at a time and wait for it to finish before starting the next, because Auspex already runs several calls in parallel within its own limit. Pass each complete result, including its rationale, to Librarium for storage.
 - The rest is open.
 
 ## Dependencies

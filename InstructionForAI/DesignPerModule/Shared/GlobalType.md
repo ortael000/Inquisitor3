@@ -9,7 +9,7 @@ The TypeScript declarations in `backend/Shared/types/` are the source of truth f
 
 ### Analysis result types
 
-Defined in [AnalysisResultTypes.ts](../../../backend/Shared/types/AnalysisResultTypes.ts) and owned by Shared. Auspex produces the result, Inquisitor Main passes it to Librarium, and Librarium stores and retrieves it.
+Defined in [AnalysisResultTypes.ts](../../../backend/Shared/types/AnalysisResultTypes.ts) and owned by Shared. Auspex produces the result, The Emperor passes it to Librarium, and Librarium stores and retrieves it.
 
 `SENTIMENTS` is the single list of approved ratings: `"very-optimistic"`, `"optimistic"`, `"neutral"`, `"pessimistic"`, and `"very-pessimistic"`. `Sentiment`, the rating for a company assessment, is derived from it. Code that checks a rating at runtime imports `SENTIMENTS` and keeps no copy: the Auspex call function, Librarium's read check, and Librarium's table rule. A database file created before a change to the list keeps its old table rule.
 
@@ -33,7 +33,7 @@ The approved `rationale` is nonblank text explaining the rating in two or three 
 
 The declarations and the `SENTIMENTS` list take no runtime input and have no return value. Verify them with strict TypeScript checking. Code that constructs a result from external data enforces the timestamp, whole-number, and nonblank-text rules at its input boundary.
 
-`SentimentResultFilters` is the query contract used by Inquisitor Main and Librarium. The UTC timestamps `from` and `to` (`string`, same format as `runAt`) are required, so no query returns the whole table. `from` is inclusive, `to` is exclusive, and `from` must be earlier than `to`. The other fields are optional: `companyId` (`string`), `sector` (`Sector`), `promptId` (`string`), and `windowDays` (`number`). A range wider than the stored data is valid and returns the results that exist.
+`SentimentResultFilters` is the query contract used by The Emperor and Librarium. The UTC timestamps `from` and `to` (`string`, same format as `runAt`) are required, so no query returns the whole table. `from` is inclusive, `to` is exclusive, and `from` must be earlier than `to`. The other fields are optional: `companyId` (`string`), `sector` (`Sector`), `promptId` (`string`), and `windowDays` (`number`). A range wider than the stored data is valid and returns the results that exist.
 
 ### Run result types
 

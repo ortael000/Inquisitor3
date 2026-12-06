@@ -1,6 +1,6 @@
-# Inquisitor Main
+# The Emperor
 
-Status: In design · Language: TypeScript · Proposed root folder: `backend/InquisitorMain/`
+Status: In design · Language: TypeScript · Proposed root folder: `backend/TheEmperor/`
 
 ## Purpose
 
@@ -12,8 +12,8 @@ Entry point of Inquisitor. Assembles the application by calling the public funct
 
 | Component | Design | Proposed folder | Responsibility | Workbook ID |
 |---|---|---|---|---|
-| MainApp | [MainApp.md](MainApp.md) | `MainApp/` | Starts the application and serves the data to Imperial Light through a local API. | MAIN-01 |
-| Scripts | [Scripts.md](Scripts.md) | `Scripts/` | Runnable workflows, for example: run an Auspex research on a company list and store the results in Librarium; collect market data with Adeptus Financiorum and store it. | MAIN-02 |
+| MainApp | [MainApp.md](MainApp.md) | `MainApp/` | Starts the application and serves the data to Imperial Light through a local API. | EMP-01 |
+| Scripts | [Scripts.md](Scripts.md) | `Scripts/` | Runnable workflows, for example: run an Auspex research on a company list and store the results in Librarium; collect market data with Adeptus Financiorum and store it. | EMP-02 |
 
 ## Main flows
 

@@ -18,8 +18,8 @@ Web front end to explore and visualize the collected data.
 
 ## Dependencies
 
-- Gets all its data, including every list, through the MainApp local API in Inquisitor Main.
-- Uses: GlobalType from `backend/Shared`, through type-only imports, so no Shared code is bundled into the front end. Imperial Light keeps no copy of shared types or data. It gets the company list from Inquisitor Main, like the rest of its data.
+- Gets all its data, including every list, through the MainApp local API in The Emperor.
+- Uses: GlobalType from `backend/Shared`, through type-only imports, so no Shared code is bundled into the front end. Imperial Light keeps no copy of shared types or data. It gets the company list from The Emperor, like the rest of its data.
 
 ## Open decisions
 

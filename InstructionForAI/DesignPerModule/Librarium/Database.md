@@ -5,7 +5,7 @@ Module: [Librarium](Librarium.md)
 
 ## Purpose and scope
 
-Inquisitor Main supplies the SQLite path. The default project location is `backend/Librarium/Database/librarium.sqlite`. Git ignores that path and its SQLite sidecar files.
+The Emperor supplies the SQLite path. The default project location is `backend/Librarium/Database/librarium.sqlite`. Git ignores that path and its SQLite sidecar files.
 
 ## Inputs, outputs, and types
 

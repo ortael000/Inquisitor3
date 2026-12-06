@@ -31,7 +31,7 @@ The [Auspex prompt index](../Auspex/Prompts.md#prompt-index) defines the initial
 
 - Uses: GlobalType (SHR-01).
 - Used by: GlobalType (SHR-01), which derives the `Sector` type from the sector list.
-- Read by: Scripts (MAIN-02), which pass the companies to Auspex and Adeptus Financiorum as input, and MainApp (MAIN-01) if Imperial Light needs the list. Other modules never read the lists directly or keep a copy of them.
+- Read by: Scripts (EMP-02), which pass the companies to Auspex and Adeptus Financiorum as input, and MainApp (EMP-01), which serves the lists to Imperial Light. Other modules never read the company list directly. Auspex Call functions (AUS-01) and Librarium Communication (LIB-03) import the `SECTORS` list to check sector values. No module keeps a copy of either list.
 
 ## Verification
 
