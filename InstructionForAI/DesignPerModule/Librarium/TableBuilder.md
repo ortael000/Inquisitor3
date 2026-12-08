@@ -1,11 +1,11 @@
 # TableBuilder (Librarium)
 
-Status: Built · Scope: sentiment results · Design validated by the owner (recorded 2026-12-06) · Workbook ID: LIB-02 · Folder: `backend/Librarium/TableBuilder/`
+Status: Tested · Scope: sentiment results · Design validated by the owner (recorded 2026-12-06) · Workbook ID: LIB-02 · Folder: `backend/Librarium/DatabaseInit/`
 Module: [Librarium](Librarium.md)
 
 ## Purpose and scope
 
-Functions that create and initialize the tables. A table's columns match the GlobalType type it stores. When a type changes, its table changes with it.
+[`InitializeLibrarium.ts`](../../../backend/Librarium/DatabaseInit/InitializeLibrarium.ts) creates the SQLite database and initializes its tables. A table's columns match the GlobalType type it stores. When a type changes, its table changes with it.
 
 ## Inputs, outputs, and types
 
@@ -23,6 +23,8 @@ The connection waits up to 5 seconds when another connection holds the file. Ver
 ## Verification
 
 Initialize twice around an intervening write and verify that the result survives.
+
+On 2026-12-08, the initializer created the version 2 strict table with all eleven columns. Reinitializing preserved both stored sentiment windows.
 
 ## Open decisions
 

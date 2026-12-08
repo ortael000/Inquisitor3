@@ -1,45 +1,36 @@
 # Global functions (Auspex)
 
-Status: In design · Workbook ID: AUS-02 · Proposed folder: `backend/Auspex/GlobalFunctions/`
+Status: Tested | Scope: DeepSeek sentiment batching | Workbook ID: AUS-02 | Folder: `backend/Auspex/GlobalFunctions/`
 Module: [Auspex](Auspex.md)
 
 ## Purpose and scope
 
-Run a call function with a given prompt and time window for each company in a list, running several calls at the same time up to a fixed limit. Public entry point of the module.
+[runSentimentBatch](../../../backend/Auspex/GlobalFunctions/runSentimentBatch.ts) runs DeepSeek sentiment analysis once for each company in a sector and each requested search window.
 
 ## Inputs, outputs, and types
 
-- **Input** includes a prompt identifier (`<sector>.<analysisType>`), `windowDays: number`, and a list of [`Company` records](../Shared/GlobalType.md#company). One run covers one prompt and one window. Parallel calls do not change this input.
-- **Output:** a `RunResult<SentimentResult>` ([GlobalType](../Shared/GlobalType.md)): `{ results: SentimentResult[]; failures: RunFailure[] }`.
+| Argument | Type | Contract |
+| --- | --- | --- |
+| `sector` | [`Sector`](../Shared/GlobalType.md#sector-types) | Selects the companies to research. |
+| `promptId` | `string` | Must match `<sector>.sentiment`. |
+| `windowsDays` | `readonly number[]`, optional | Must contain distinct positive safe integers. Defaults to [3 and 14 days](../Shared/ValueList.md) when omitted. |
+
+Returns `Promise<SentimentResult[]>` using the [shared result type](../Shared/GlobalType.md#analysis-result-types). The array follows the requested window order and, within each window, the Shared company list order. A valid sector with no listed companies returns an empty array.
+
+The [Exported Functions](ExportedFunctions.md) catalog calls this batch with the settings for each predefined sentiment analysis.
 
 ## Logic and behavior
 
-Each call covers one prompt, one company, and one window. The run starts up to `maxParallelCalls` calls at once, and starts the next company each time a call finishes. Proposed starting value: 3, a constant in this component, to be adjusted after real runs. This component owns the limit because rate limits belong to the provider. The Emperor runs Auspex one run at a time, so the limit is never multiplied.
-
-1. Before the first company, check once that the DeepSeek API key is configured. If it is missing, stop the whole run with one clear error instead of recording a failure per company.
-2. Run the DeepSeek call function with the prompt identifier and the time window for each company in the list, with at most `maxParallelCalls` calls running at once. No external library is needed.
-3. Add each complete valid result to `results`, including its rationale.
-4. If the call function reports a failure, add the company to `failures` with the reason and continue with the remaining companies. Exception: if DeepSeek rejects the key (HTTP 401) or reports no credit (HTTP 402), start no further calls, wait for the calls already running to finish, then stop the whole run with one clear error, because every remaining company would fail the same way. In these stop cases the function throws instead of returning a run result.
-5. Return the run result with `results` and `failures` in the order of the input company list, whatever order the calls finish in. The Emperor stores the results in Librarium.
+1. Validate the sector, prompt identifier, and windows before starting any calls.
+2. Select the sector's companies from the Shared company list. This batch reads the list directly so its caller supplies a sector.
+3. For each window, start the next group of up to three companies together with `Promise.all`. Wait for the group to finish before starting the next one.
+4. Append successful results. If a call reports a failure, reject with its company ID, window, and reason once the group finishes. No subsequent group starts and the caller receives no partial array. The core call owns provider retries.
 
 ## Dependencies
 
-- Calls: Call functions (AUS-01).
-- Uses: GlobalType (SHR-01).
-- Called by: Scripts (EMP-02), which pass the companies and run each prompt with a 3-day and a 14-day window.
+- Calls: [Call functions](CallFunctions.md) (AUS-01) for each company and window.
+- Uses: [GlobalType](../Shared/GlobalType.md) (SHR-01) and [Value List](../Shared/ValueList.md) (SHR-02) for the shared types, companies, sectors, and default windows.
 
 ## Verification
 
-Proposed, to be completed when the design is validated:
-
-- With more companies than `maxParallelCalls`, no more than `maxParallelCalls` calls run at the same time, and every company ends up in either `results` or `failures`.
-- `results` and `failures` follow the input order even when calls finish in another order.
-- After a 401 or 402, no new call starts and the run throws once the running calls finish.
-- These checks use a stand-in call function, not the real DeepSeek API.
-
-## Open decisions
-
-- How the provider is selected once a second provider exists. Until then, the DeepSeek call function is used.
-- How the call function tells this function that a failure was HTTP 401 or 402. Today the failure carries only a text reason. Parallel calls make this more pressing, because the run must stop starting new calls as soon as one call hits a stop case.
-- Whether results from calls still running at a stop case are discarded, as now, or returned. They are already paid for.
-- The final value of `maxParallelCalls`, after real runs show how often DeepSeek returns HTTP 429.
+Strict TypeScript checking passed. Offline integration checks exercised the real batch and core call with mocked DeepSeek responses. They covered both sectors, 18 results per default batch, a maximum of three calls in flight, custom windows, invalid input, a missing API key, and rejection after HTTP 400, 401, or 402 without starting a second group.

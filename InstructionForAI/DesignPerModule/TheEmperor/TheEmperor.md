@@ -13,21 +13,22 @@ Entry point of Inquisitor. Assembles the application by calling the public funct
 | Component | Design | Proposed folder | Responsibility | Workbook ID |
 |---|---|---|---|---|
 | MainApp | [MainApp.md](MainApp.md) | `MainApp/` | Starts the application and serves the data to Imperial Light through a local API. | EMP-01 |
-| Scripts | [Scripts.md](Scripts.md) | `Scripts/` | Runnable workflows, for example: run an Auspex research on a company list and store the results in Librarium; collect market data with Adeptus Financiorum and store it. | EMP-02 |
+| Scripts | [Scripts.md](Scripts.md) | `Scripts/` | Planned workflow to collect market data with Adeptus Financiorum and store it in Librarium. | EMP-02 |
 
 ## Main flows
 
-1. **Research:** Script → Auspex global function (prompt, time window, and companies), once with 3 days and once with 14 days → results → Librarium.
+1. **Research (planned):** The Emperor calls a predefined runner from Auspex [Exported Functions](../Auspex/ExportedFunctions.md) and passes the results to Librarium.
 2. **Market data:** Script → Adeptus Financiorum → market data → Librarium.
 3. **Display:** Imperial Light → MainApp → Librarium → data back to Imperial Light.
 
 ## Dependencies
 
 - Calls: Auspex, Librarium, and Adeptus Financiorum.
-- Uses: Shared, for the global types and for the company list, which Scripts read and pass to the modules as input.
+- Uses: Shared for global types and for the company list used by MainApp and the market data workflow.
 - Called by: Imperial Light, through the MainApp local API over HTTP.
 
 ## Open decisions
 
 1. The MainApp API endpoints and response types. Agreed: MainApp runs a small local API that reads from Librarium and serves every list and result to Imperial Light; see [MainApp](MainApp.md).
 2. How scripts are started: manually from the command line, on a schedule, or both.
+3. How The Emperor will start sentiment research and save its results.

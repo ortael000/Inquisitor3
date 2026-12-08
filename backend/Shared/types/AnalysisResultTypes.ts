@@ -1,4 +1,4 @@
-// Defines the shared sentiment ratings and result types for company sentiment analysis.
+// Defines the shared analysis results, runner contract, and sentiment ratings.
 import type { Sector } from "./SectorTypes.ts";
 
 /** The approved sentiment ratings, the single source for runtime checks and the Sentiment type. */
@@ -31,6 +31,12 @@ export interface SentimentResult {
   /** Nonblank explanation of the rating. */
   rationale: string;
 }
+
+/** Supported analysis output types. */
+export type AnalysisResult = SentimentResult;
+
+/** Runs a predefined analysis and returns a batch of its result type. */
+export type AnalysisRunner<TResult extends AnalysisResult> = () => Promise<TResult[]>;
 
 export interface SentimentResultFilters {
   companyId?: string;

@@ -50,36 +50,48 @@ function readStoredResult(row: Record<string, unknown>): SentimentResult {
 }
 
 export function saveSentimentResult(databasePath: string, result: SentimentResult): void {
-  validateTimestamp(result.runAt);
-  if (!Number.isSafeInteger(result.windowDays) || result.windowDays <= 0 ||
-      !Number.isSafeInteger(result.sourceCount) || result.sourceCount < 0 ||
-      !result.rationale.trim() || !result.promptId.trim() || !result.model.trim()) {
-    throw new RangeError(
-      "Expected a positive window, a nonnegative source count, and a nonblank rationale, prompt ID, and model.",
-    );
+  saveSentimentResults(databasePath, [result]);
+}
+
+export function saveSentimentResults(databasePath: string, results: readonly SentimentResult[]): void {
+  if (results.length === 0) return;
+
+  for (const result of results) {
+    validateTimestamp(result.runAt);
+    if (!Number.isSafeInteger(result.windowDays) || result.windowDays <= 0 ||
+        !Number.isSafeInteger(result.sourceCount) || result.sourceCount < 0 ||
+        !result.rationale.trim() || !result.promptId.trim() || !result.model.trim()) {
+      throw new RangeError(
+        "Expected a positive window, a nonnegative source count, and a nonblank rationale, prompt ID, and model.",
+      );
+    }
   }
 
-  const {
-    companyId, sector, analysisType, promptId, provider, model, runAt, windowDays, sentiment, sourceCount, rationale,
-  } = result;
-  const key = [companyId, sector, analysisType, provider, runAt, windowDays];
   const database = new DatabaseSync(databasePath, { readOnly: false });
   try {
     database.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
     database.exec("BEGIN IMMEDIATE");
-    const { changes } = database.prepare(`
+    const insert = database.prepare(`
       INSERT INTO sentiment_results
         (companyId, sector, analysisType, provider, runAt, windowDays, promptId, model, sentiment, sourceCount, rationale)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (companyId, sector, analysisType, provider, runAt, windowDays) DO NOTHING
-    `).run(...key, promptId, model, sentiment, sourceCount, rationale);
+    `);
+    const findExisting = database.prepare(`
+      SELECT promptId, model, sentiment, sourceCount, rationale
+      FROM sentiment_results
+      WHERE (companyId, sector, analysisType, provider, runAt, windowDays) = (?, ?, ?, ?, ?, ?)
+    `);
 
-    if (!changes) {
-      const existing = database.prepare(`
-        SELECT promptId, model, sentiment, sourceCount, rationale
-        FROM sentiment_results
-        WHERE (companyId, sector, analysisType, provider, runAt, windowDays) = (?, ?, ?, ?, ?, ?)
-      `).get(...key);
+    for (const result of results) {
+      const {
+        companyId, sector, analysisType, promptId, provider, model, runAt, windowDays, sentiment, sourceCount, rationale,
+      } = result;
+      const key = [companyId, sector, analysisType, provider, runAt, windowDays];
+      const { changes } = insert.run(...key, promptId, model, sentiment, sourceCount, rationale);
+      if (changes) continue;
+
+      const existing = findExisting.get(...key);
       if (existing?.promptId !== promptId || existing.model !== model || existing.sentiment !== sentiment ||
           existing.sourceCount !== sourceCount || existing.rationale !== rationale) {
         throw new Error("A different sentiment result already exists for this run.");
@@ -87,6 +99,7 @@ export function saveSentimentResult(databasePath: string, result: SentimentResul
     }
     database.exec("COMMIT");
   } finally {
+    // Closing also rolls back the transaction when a write or commit throws.
     database.close();
   }
 }
