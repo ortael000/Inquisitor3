@@ -28,7 +28,7 @@ The Emperor imports named, zero-argument runners from [Exported Functions](Expor
 - **AI provider:** DeepSeek first. The call function uses `deepseek-flash` with its built-in web search tool (`deepseek_web_search`). Each provider gets its own call function that returns the same result type.
 - **Analysis definition:** an analysis is defined by an industry sector, an analysis type with its expected output, and a time window. The sector and analysis type select the prompt. The call function passes the window in days and the run time to [Helpers](Helpers.md), which writes the relative window and its exact UTC bounds into the prompt.
 - **Prompts:** any prompt file named `<sector>.sentiment.md` for a sector in `SECTORS` can be used without a code change. Prompts name no specific company.
-- **Failure handling:** the core call retries temporary provider errors (HTTP 429, 5xx, network failures) up to twice. If a call ultimately fails, the batch waits for its current group to finish and rejects with the company ID, window, and reason.
+- **Failure handling:** the core call retries temporary provider errors (HTTP 429, 5xx, network failures) up to twice. The batch skips failed calls and returns the successful results.
 - **Market data:** out of scope. Adeptus Financiorum handles it.
 
 ## Dependencies

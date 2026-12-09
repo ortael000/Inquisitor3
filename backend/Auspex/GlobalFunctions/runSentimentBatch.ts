@@ -36,13 +36,14 @@ export async function runSentimentBatch(
         group.map(company => callDeepSeekSentiment(promptId, company, days)),
       );
 
-      // A failed call stops the batch with the company and window in the error.
       for (const outcome of outcomes) {
-        if (!outcome.ok) {
+        if (outcome.ok) {
+          results.push(outcome.result);
+          console.log(`[${sector}] Validated sentiment results queued (${results.length}).`);
+        } else {
           const { companyId, reason } = outcome.failure;
-          throw new Error(`${companyId}, ${days}-day window: ${reason}`);
+          console.error(`[${sector}] ${companyId}, ${days}-day window failed: ${reason}`);
         }
-        results.push(outcome.result);
       }
     }
   }

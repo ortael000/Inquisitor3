@@ -44,7 +44,7 @@ The declarations and the `SENTIMENTS` list take no runtime input and have no ret
 Defined in [`RunResultTypes.ts`](../../../backend/Shared/types/RunResultTypes.ts).
 
 - `RunFailure` has two required strings, `companyId` and `reason`. Auspex uses it for the failure outcome of a single provider call.
-- `RunResult<T>` defines two required arrays, `results: T[]` and `failures: RunFailure[]`. It currently has no callers. The [Auspex sentiment batch](../Auspex/GlobalFunctions.md#inputs-outputs-and-types) returns `Promise<SentimentResult[]>` and rejects if a company call fails.
+- `RunResult<T>` defines two required arrays, `results: T[]` and `failures: RunFailure[]`. It currently has no callers. The [Auspex sentiment batch](../Auspex/GlobalFunctions.md#inputs-outputs-and-types) returns its successful outcomes as `Promise<SentimentResult[]>`.
 
 ### Sector types
 

@@ -19,13 +19,30 @@ Modules are independent of one another. Only The Emperor calls other modules. Th
 
 ## Setup and checks
 
-Requires Node.js 22.18 or later, which runs the TypeScript files directly without a build step. From the repository root:
+Use Node.js 22.18.0 or later. Node 22.18.0 enabled TypeScript type stripping by default in the Node 22 series, so Inquisitor runs `.ts` files directly without a build step. [Node 22.18.0 release notes](https://nodejs.org/en/blog/release/v22.18.0/)
+
+On Windows, install Node 24 LTS with the Windows Installer (`.msi`), then open a fresh PowerShell window and confirm the upgrade with `node --version`. [Official Node.js downloads](https://nodejs.org/en/download/)
+
+From the repository root:
 
 - `npm install` installs the development tools (TypeScript and the Node type definitions).
 - `npm run typecheck` checks all TypeScript files in strict mode, as configured in [tsconfig.json](tsconfig.json).
 - `npm test` runs every `*.test.ts` file with Node's built-in test runner.
 
 Relative imports include the `.ts` extension, which Node requires to run TypeScript directly.
+
+## Run sentiment research
+
+From the repository root, with `DEEPSEEK_API_KEY` set in `backend/.env.local`:
+
+```powershell
+node --env-file=backend/.env.local backend/TheEmperor/Scripts/runNasdaqAiSentiment.ts
+node --env-file=backend/.env.local backend/TheEmperor/Scripts/runNasdaqItSentiment.ts
+```
+
+Run the command for the sector you want. The `--env-file` option loads the DeepSeek key. Each command logs individual research failures, saves the successful results to `backend/Librarium/Database/librarium.sqlite`, and prints how many results it processed. If every research call fails, the command can exit successfully with zero results. A database initialization or write error exits with code 1.
+
+If PowerShell still shows Node 22.17.1 while you are waiting to upgrade, add `--experimental-strip-types` immediately after `node` in either command.
 
 ## Tools
 

@@ -1,10 +1,12 @@
 # Project map
 
-[ProjectMap.html](ProjectMap.html) is an interactive, read-only map of the project. It is built from [InquisitorPlan.xlsx](../../InquisitorPlan.xlsx) each time the page reads the workbook. The workbook stays the only source of truth: edit the Excel, then click **Reload**.
+[ProjectMapDetailsV2.html](ProjectMapDetailsV2.html) is the current interactive, read-only project map. It reads [InquisitorPlan.xlsx](../../InquisitorPlan.xlsx) to display modules, dependencies, and item statuses. After saving a workbook change, click **Reload**.
 
 All versions group the modules on the project page by a keyword in their name: a **Backend** block with Shared on top, The Emperor on the right and the other modules stacked on the left; a **Front** block with Imperial Light; and Project setup and checks in its own box below the Front. A module whose name matches none of these joins the Backend's left column. The project page uses the full window width, and the left column is twice as wide as The Emperor's, so on a big screen or when zoomed out the modules widen and show more components per row. A module shows at most 3 components per row, then wraps to the next row; it shows fewer per row when a component would get narrower than 150 pixels.
 
 [ProjectMapDetails.html](ProjectMapDetails.html) uses the same layout and controls. Its component panel adds a box for each item grouped under the component in Excel, including the item's status, description, available contract fields, and design link.
+
+[ProjectMap.html](ProjectMap.html) shows the project and component summaries.
 
 [ProjectMapDetailsV2.html](ProjectMapDetailsV2.html) counts grouped items by their `Status` in Excel. The progress bar and totals show **In design**, **Validated**, **Built**, and **Tested**.
 

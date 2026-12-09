@@ -15,7 +15,7 @@ Module: [Auspex](Auspex.md)
 | `promptId` | `string` | Must match `<sector>.sentiment`. |
 | `windowsDays` | `readonly number[]`, optional | Must contain distinct positive safe integers. Defaults to [3 and 14 days](../Shared/ValueList.md) when omitted. |
 
-Returns `Promise<SentimentResult[]>` using the [shared result type](../Shared/GlobalType.md#analysis-result-types). The array follows the requested window order and, within each window, the Shared company list order. A valid sector with no listed companies returns an empty array.
+Returns `Promise<SentimentResult[]>` using the [shared result type](../Shared/GlobalType.md#analysis-result-types). The array follows the requested window order and, within each window, the Shared company list order. A batch with no successful calls returns an empty array.
 
 The [Exported Functions](ExportedFunctions.md) catalog calls this batch with the settings for each predefined sentiment analysis.
 
@@ -24,7 +24,7 @@ The [Exported Functions](ExportedFunctions.md) catalog calls this batch with the
 1. Validate the sector, prompt identifier, and windows before starting any calls.
 2. Select the sector's companies from the Shared company list. This batch reads the list directly so its caller supplies a sector.
 3. For each window, start the next group of up to three companies together with `Promise.all`. Wait for the group to finish before starting the next one.
-4. Append successful results. If a call reports a failure, reject with its company ID, window, and reason once the group finishes. No subsequent group starts and the caller receives no partial array. The core call owns provider retries.
+4. Append each result whose call reports success and log the cumulative count after each append. Log the sector, company ID, window, and reason for each failed call to standard error. Continue through all groups and windows. The core call owns response validation and provider retries.
 
 ## Dependencies
 
@@ -33,4 +33,4 @@ The [Exported Functions](ExportedFunctions.md) catalog calls this batch with the
 
 ## Verification
 
-Strict TypeScript checking passed. Offline integration checks exercised the real batch and core call with mocked DeepSeek responses. They covered both sectors, 18 results per default batch, a maximum of three calls in flight, custom windows, invalid input, a missing API key, and rejection after HTTP 400, 401, or 402 without starting a second group.
+Strict TypeScript checking passed. Offline checks for both sectors returned all 18 results when every call succeeded and the expected 17 results after either an early malformed response or a final HTTP 400. Each batch attempted all 18 calls. When every call returned HTTP 401, the batch returned an empty array. A mismatched prompt and duplicate windows still caused the batch to reject before making a call.

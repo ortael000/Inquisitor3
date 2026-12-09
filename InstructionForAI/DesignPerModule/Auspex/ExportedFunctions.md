@@ -18,7 +18,7 @@ Each export follows the shared [AnalysisRunner](../Shared/GlobalType.md#analysis
 
 ## Logic and behavior
 
-Each runner passes its sector and prompt identifier to `runSentimentBatch`. The batch applies the shared default windows of 3 and 14 days and controls concurrency. A runner returns the batch results or propagates its rejection.
+Each runner passes its sector and prompt identifier to `runSentimentBatch`. The batch applies the shared default windows of 3 and 14 days and controls concurrency. A runner returns the successful results, which may be an empty array.
 
 ## Dependencies
 
@@ -27,4 +27,4 @@ Each runner passes its sector and prompt identifier to `runSentimentBatch`. The 
 
 ## Verification
 
-Strict TypeScript checking passed. Offline checks confirmed that importing the catalog starts no research, each export uses its sector's prompt and companies, and each returns 18 results across the 3- and 14-day windows with mocked DeepSeek responses. Both exports rejected on a mocked HTTP 401 and started no further groups.
+Strict TypeScript checking passed. With mocked DeepSeek responses, both runners returned 18 results when all calls succeeded, 17 after a single malformed response or final HTTP 400, and an empty array when all calls returned HTTP 401.
