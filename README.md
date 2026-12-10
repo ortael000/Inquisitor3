@@ -44,6 +44,22 @@ Run the command for the sector you want. The `--env-file` option loads the DeepS
 
 If PowerShell still shows Node 22.17.1 while you are waiting to upgrade, add `--experimental-strip-types` immediately after `node` in either command.
 
+## Query stored sentiment
+
+From the repository root, start the local API after running a sentiment script to create the database.
+
+```powershell
+node backend/TheEmperor/MainApp/Server.ts
+```
+
+In another PowerShell window, request results by sector and analysis run time.
+
+```powershell
+Invoke-RestMethod 'http://127.0.0.1:3000/api/sentiment-results?sector=nasdaq-ai&from=2026-12-01T00:00:00.000Z&to=2026-12-11T00:00:00.000Z'
+```
+
+Both UTC bounds are required and filter the analysis run time. The start is inclusive and the end is exclusive. Omit the sector parameter to query both sectors. A valid request with no matches returns an empty JSON array. See the [API contract and verification](InstructionForAI/DesignPerModule/TheEmperor/MainApp.md) for all filters and status codes.
+
 ## Tools
 
 - Open the [project map with item details](Tools/ProjectMap/ProjectMapDetailsV2.html) in Edge or Chrome and choose `InquisitorPlan.xlsx`. The map shows modules, components, dependencies, and counts by item status. Click a component to see its grouped items. [Project map guide](Tools/ProjectMap/README.md)

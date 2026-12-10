@@ -29,5 +29,5 @@ Entry point of Inquisitor. Assembles the application by calling the public funct
 
 ## Open decisions
 
-1. The MainApp API endpoints and response types. Agreed: MainApp runs a small local API that reads from Librarium and serves every list and result to Imperial Light; see [MainApp](MainApp.md).
+1. The MainApp endpoints and response types for shared lists. The sentiment results route is available through the [local API](MainApp.md).
 2. Whether any scripts will run on a schedule.
