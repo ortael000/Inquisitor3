@@ -1,0 +1,310 @@
+.explorerPage {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.explorerFilterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.explorerPageMain {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.explorerPageFigure {
+  margin: 0;
+  animation: explorerReveal 520ms var(--lay-ease) both;
+}
+
+.explorerPageTitle h1 {
+  margin: 0;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.explorerPageTitle p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  color: var(--lay-muted);
+  font-size: 13px;
+}
+
+.explorerPageCaption {
+  display: none;
+}
+
+/* The sector line under the title: small pills on Desk and Studio. */
+[data-layout="desk"] .explorerPageTitle p span,
+[data-layout="studio"] .explorerPageTitle p span,
+[data-layout="imperium"] .explorerPageTitle p span {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lay-text) 7%, transparent);
+}
+
+[data-layout="desk"] .explorerPageTitle p span:first-child,
+[data-layout="imperium"] .explorerPageTitle p span:first-child {
+  font-family: var(--lay-data-font);
+  color: var(--lay-accent);
+  background: color-mix(in srgb, var(--lay-accent) 14%, transparent);
+}
+
+[data-layout="studio"] .explorerPageTitle p span:first-child {
+  color: var(--lay-accent);
+  background: color-mix(in srgb, var(--lay-accent) 12%, transparent);
+  font-weight: 600;
+}
+
+/* Empty, error and loading states share one block. */
+.explorerState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 320px;
+  padding: 32px 24px;
+  text-align: center;
+  border-radius: var(--lay-radius);
+  background: color-mix(in srgb, var(--lay-text) 4%, transparent);
+  animation: explorerReveal 520ms var(--lay-ease) both;
+}
+
+.explorerStateIcon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  color: var(--lay-accent);
+  background: color-mix(in srgb, var(--lay-accent) 14%, transparent);
+}
+
+.explorerStateError .explorerStateIcon {
+  color: #e0453d;
+  background: color-mix(in srgb, #e0453d 14%, transparent);
+}
+
+.explorerState .mantine-Button-root {
+  --button-bg: color-mix(in srgb, var(--lay-accent) 14%, transparent);
+  --button-hover: color-mix(in srgb, var(--lay-accent) 24%, transparent);
+  --button-color: var(--lay-accent);
+}
+
+.explorerStateTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  text-wrap: balance;
+}
+
+.explorerStateText {
+  max-width: 44ch;
+  margin: 0 0 8px;
+  color: var(--lay-muted);
+  text-wrap: pretty;
+}
+
+.explorerSkeleton {
+  height: var(--chart-height);
+  border-radius: calc(var(--lay-radius) - 4px);
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--lay-text) 5%, transparent) 30%,
+    color-mix(in srgb, var(--lay-text) 11%, transparent) 50%,
+    color-mix(in srgb, var(--lay-text) 5%, transparent) 70%
+  );
+  background-size: 300% 100%;
+  animation: explorerShimmer 1.6s linear infinite;
+}
+
+@keyframes explorerShimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@keyframes explorerReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .explorerPageFigure,
+  .explorerState {
+    animation: none;
+  }
+
+  .explorerSkeleton {
+    animation: none;
+  }
+}
+
+/* Desk: filters in one panel row, then the chart in a panel that fills the screen. */
+[data-layout="desk"] .explorerPageFilters,
+[data-layout="desk"] .explorerPageMain {
+  background: var(--lay-panel);
+  border: 1px solid var(--lay-border);
+  border-radius: var(--lay-radius);
+}
+
+[data-layout="desk"] .explorerPageFilters {
+  padding: 12px 16px;
+}
+
+[data-layout="desk"] .explorerPageMain {
+  padding: 16px 16px 12px;
+}
+
+[data-layout="desk"] .explorerPageTitle h1 {
+  font-size: 20px;
+  font-weight: 650;
+}
+
+/* Studio: filters in a left card, the chart in a large floating card. */
+[data-layout="studio"] .explorerPage {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+[data-layout="studio"] .explorerPageFilters,
+[data-layout="studio"] .explorerPageMain {
+  background: var(--lay-panel);
+  border-radius: var(--lay-radius);
+  box-shadow: var(--lay-shadow);
+}
+
+[data-layout="studio"] .explorerPageFilters {
+  padding: 24px;
+}
+
+[data-layout="studio"] .explorerFilterBar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+
+[data-layout="studio"] .explorerPageMain {
+  padding: 28px 28px 20px;
+}
+
+[data-layout="studio"] .explorerPageTitle h1 {
+  font-size: 30px;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  [data-layout="studio"] .explorerPage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Report: a large title, a row of filters, and the chart as a figure with a caption. */
+[data-layout="report"] .explorerPage {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+[data-layout="report"] .explorerPageMain {
+  display: contents;
+}
+
+[data-layout="report"] .explorerPageMain > * {
+  order: 2;
+}
+
+[data-layout="report"] .explorerPageFilters {
+  order: 1;
+  padding: 14px 0;
+  border-top: 1px solid var(--lay-border);
+  border-bottom: 1px solid var(--lay-border);
+}
+
+[data-layout="report"] .explorerPageMain > .explorerPageTitle {
+  order: 0;
+}
+
+[data-layout="report"] .explorerPageTitle h1 {
+  font-size: clamp(36px, 6vw, 56px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+[data-layout="report"] .explorerPageTitle p {
+  font-style: italic;
+  font-size: 16px;
+  gap: 4px 20px;
+}
+
+[data-layout="report"] .explorerPageFigure {
+  padding: 20px 20px 16px;
+  background: var(--lay-panel);
+  border: 1px solid var(--lay-border);
+  border-radius: var(--lay-radius);
+}
+
+[data-layout="report"] .explorerPageCaption {
+  display: block;
+  margin-top: 12px;
+  font-size: 14px;
+  font-style: italic;
+  color: var(--lay-muted);
+}
+
+[data-layout="report"] .explorerState {
+  background: transparent;
+  border: 1px dashed var(--lay-border);
+}
+
+/* Imperium: both blocks sit in a double-ruled gold-brown frame, with an engraved small-caps title. */
+[data-layout="imperium"] .explorerPageFilters,
+[data-layout="imperium"] .explorerPageMain {
+  background: var(--lay-panel);
+  border: 4px double var(--lay-border);
+  border-radius: var(--lay-radius);
+}
+
+[data-layout="imperium"] .explorerPageFilters {
+  padding: 14px 20px;
+}
+
+[data-layout="imperium"] .explorerPageMain {
+  padding: 20px 20px 14px;
+}
+
+[data-layout="imperium"] .explorerPageTitle h1 {
+  font-size: 30px;
+  font-weight: 600;
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+  color: var(--lay-accent);
+}
+
+[data-layout="imperium"] .explorerState {
+  background: transparent;
+  border: 1px dashed var(--lay-border);
+}

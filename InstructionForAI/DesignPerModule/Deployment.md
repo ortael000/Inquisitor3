@@ -1,0 +1,76 @@
+# Deployment (cross-module)
+
+Status: In design · Workbook ID: PLN-008
+Modules: [The Emperor](TheEmperor/TheEmperor.md), [Librarium](Librarium/Librarium.md), [Imperial Light](ImperialLight/ImperialLight.md)
+
+## Purpose and scope
+
+Inquisitor runs in two places from one codebase. A rented server runs the scheduled collection (market candles, DeepSeek sentiment, global analysis rows), holds the SQLite database, and serves a read-only API and the front end. The owner's PC runs development and the Python correlation analysis. A `.env` file decides which environment the code is in. There is no second copy of the project.
+
+In scope: where each part runs, how the parts reach each other, who may call what, backups, and sizing. Out of scope: the design of the Python correlation module, user accounts, and write access from the internet.
+
+Expected use: one owner, occasional guests (colleagues, demos), a read-only view on phone and laptop, and the repository shared through GitHub.
+
+## Architecture
+
+```
+Internet ── Cloudflare Access (login) ── Caddy (HTTPS, on the server)
+                                          ├─ /      static Imperial Light files
+                                          └─ /api   MainApp, listening on 127.0.0.1 only
+Server only:  cron → The Emperor scripts → Librarium (SQLite file)   [only writer]
+Owner's PC:   Python + Jupyter ── calls /api with a service token     [read-only]
+```
+
+| Part | Where | Role |
+| --- | --- | --- |
+| Server | Rented Linux VPS | Proposed: Hetzner (CX23 class, about 2 vCPU, 4 GB RAM, 40 GB disk), OVHcloud as fallback. Specs and price to confirm at checkout. |
+| Scheduler | Server, cron | Runs the existing The Emperor scripts. The internet cannot start them. |
+| Database | Server, local disk | Librarium SQLite in WAL mode. Only the scripts write. MainApp only reads. |
+| MainApp | Server | Stays read-only (GET). Listens on `127.0.0.1`, so only Caddy reaches it. |
+| Imperial Light | Server, static files behind Caddy | Same origin as the API, so no CORS. Its API base URL comes from configuration. |
+| Access control | In front of Caddy | Cloudflare Access: email one-time code for people, service token for the Python script. Fallback: Caddy basic auth plus an API key. |
+| Correlation | Owner's PC | Python reads through the API. Results stay local. It never writes to the server database. |
+
+## Environments
+
+| | Dev (PC) | Prod (server) |
+| --- | --- | --- |
+| Code | Same repository | Same repository, updated with `git pull` |
+| Database | Small test database | Real database |
+| Config | Local `.env.local` | Server `.env.local` |
+| Front end API base URL | `http://localhost:3000`, or the server URL to view real data | Same origin (`/api`) |
+| Scheduler | Off. Scripts run by hand. | cron |
+
+## Security rules
+
+- The public API exposes only read-only routes. Paid DeepSeek runs and market fetches run only from cron.
+- The firewall allows ports 80 and 443 only, and SSH by key only. Passwords for SSH are off.
+- Secrets (`DEEPSEEK_API_KEY`, Cloudflare tokens) live only in `.env.local` files and are never committed. The GitHub repository holds code and an example file only.
+- Guests are added to the Access email list and removed when no longer needed.
+
+## Data volume and limits
+
+Estimate (to measure on the current database): a few million rows, about 1 to 3 GB with indexes. The proposed disk and memory leave a large margin.
+
+SQLite stays valid while there is one writer, the file is on the server's local disk, and writes are short transactions. Reconsider the database past roughly 20 to 50 GB, with several concurrent writers, or with many simultaneous users. Imperial Light and Python depend only on the API, so a database change would not touch them.
+
+## Backups
+
+A nightly copy of the SQLite file to a second location, plus the provider's server snapshots. Restoring is verified once by opening a restored copy.
+
+## Verification
+
+- A guest email receives a code and sees the front end. An email not on the list is refused.
+- A request to `/api` without login or token is refused. With the service token it returns data.
+- No script can be started from the internet. Port 3000 is not reachable from outside.
+- cron runs each job on schedule and a failed job leaves a readable log.
+- A restored backup opens and returns the same row counts.
+- Python on the PC loads a date range of global analysis rows through `/api/global-analysis-rows`.
+
+## Open decisions
+
+1. Cloudflare Access: email one-time codes, service tokens, and the requirement that the domain's DNS is managed by Cloudflare are not yet confirmed on the official documentation. Whether the firewall should accept only Cloudflare addresses on 443.
+2. Bulk data for Python: MainApp caps `limit` at 5000 rows. Either Python pages through the existing routes, or a new read-only export route returns a compressed file (Parquet or CSV). Not decided.
+3. Hosting provider, domain name, and exact plan.
+4. The cron schedule of each script, and where logs are kept (see the planning thread on deployment and logging).
+5. Exact server price and specs, and the measured row size and volume.

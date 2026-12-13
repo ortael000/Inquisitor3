@@ -1,15 +1,22 @@
 # GlobalType (Shared)
 
-Status: Built · Scope: company, sector, sentiment, and run result types · Design validated by the owner (recorded 2026-12-06) · Workbook ID: SHR-01 · Folder: `backend/Shared/types/`
+Status: Built · Scope: candle types and `Company.yahooSymbol` Tested 2026-12-12; global analysis row types Tested 2026-12-13 · Workbook ID: SHR-01 · Folder: `backend/Shared/types/`
 Module: [Shared](Shared.md)
 
 The TypeScript declarations in `backend/Shared/types/` are the source of truth for type definitions.
+
+| Subfolder | Responsibility |
+| --- | --- |
+| `analysis-results/` | Results and filters for individual analyses. It holds the sentiment contract and the common result and runner types. |
+| `analysis-datasets/` | The global analysis row and filters for the dataset that joins candles and sentiment. |
+| `domain/` | Company, sector, and candle contracts. |
+| `workflows/` | Shared batch success and failure contracts. |
 
 ## Type inventory
 
 ### Analysis result types
 
-Defined in [AnalysisResultTypes.ts](../../../backend/Shared/types/AnalysisResultTypes.ts) and owned by Shared. Auspex produces the result, The Emperor passes it to Librarium, and Librarium stores and retrieves it.
+Defined in [SentimentResultTypes.ts](../../../backend/Shared/types/analysis-results/SentimentResultTypes.ts) and owned by Shared. Auspex produces the result, The Emperor passes it to Librarium, and Librarium stores and retrieves it.
 
 `SENTIMENTS` is the single list of approved ratings: `"very-optimistic"`, `"optimistic"`, `"neutral"`, `"pessimistic"`, and `"very-pessimistic"`. `Sentiment`, the rating for a company assessment, is derived from it. Code that checks a rating at runtime imports `SENTIMENTS` and keeps no copy: the Auspex call function, Librarium's read check, and Librarium's table rule. A database file created before a change to the list keeps its old table rule.
 
@@ -18,7 +25,7 @@ Defined in [AnalysisResultTypes.ts](../../../backend/Shared/types/AnalysisResult
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `companyId` | `string` | Permanent Inquisitor company identifier. |
-| `sector` | `Sector` | Sector targeted by the analysis. |
+| `sector` | `Sector` | Sector targeted by the analysis and identified by the validated prompt. A company can have results in more than one sector. |
 | `analysisType` | `"sentiment"` | Identifies the kind of analysis. |
 | `promptId` | `string` | Nonblank identifier of the prompt used, in `<sector>.<analysisType>` form, for example `"nasdaq-ai.sentiment"`. |
 | `provider` | `string` | Provider identifier. The initial provider is `"deepseek"`. |
@@ -37,23 +44,73 @@ The approved `rationale` is nonblank text explaining the rating in two or three 
 
 The declarations and the `SENTIMENTS` list take no runtime input and have no return value. Verify them with strict TypeScript checking. Code that constructs a result from external data enforces the timestamp, whole-number, and nonblank-text rules at its input boundary.
 
-`SentimentResultFilters` is the query contract used by The Emperor and Librarium. The UTC timestamps `from` and `to` (`string`, same format as `runAt`) are required, so no query returns the whole table. `from` is inclusive, `to` is exclusive, and `from` must be earlier than `to`. The other fields are optional: `companyId` (`string`), `sector` (`Sector`), `promptId` (`string`), and `windowDays` (`number`). A range wider than the stored data is valid and returns the results that exist.
+`SentimentResultFilters` is the query contract used by The Emperor and Librarium. The UTC timestamps `from` and `to` (`string`, same format as `runAt`) are optional. The API requires both unless `latest` is true and caps every response with a limit. `from` is inclusive, `to` is exclusive, and `from` must be earlier than `to` when both are given. The other fields are optional: `companyId` (`string`), `sector` (`Sector`), `promptId` (`string`), `windowDays` (`number`), `latest` (`boolean`, keeps only the newest row per company and window), and `limit` (positive whole `number`). A range wider than the stored data is valid and returns the results that exist.
 
 ### Run result types
 
-Defined in [`RunResultTypes.ts`](../../../backend/Shared/types/RunResultTypes.ts).
+Defined in [`RunResultTypes.ts`](../../../backend/Shared/types/workflows/RunResultTypes.ts).
 
 - `RunFailure` has two required strings, `companyId` and `reason`. Auspex uses it for the failure outcome of a single provider call.
-- `RunResult<T>` defines two required arrays, `results: T[]` and `failures: RunFailure[]`. It currently has no callers. The [Auspex sentiment batch](../Auspex/GlobalFunctions.md#inputs-outputs-and-types) returns its successful outcomes as `Promise<SentimentResult[]>`.
+- `RunResult<T>` defines two required arrays, `results: T[]` and `failures: RunFailure[]`. Its first caller is the Adeptus Financiorum [`fetchCandleBatch`](../AdeptusFinanciorum/GlobalFunctions.md). The [Auspex sentiment batch](../Auspex/GlobalFunctions.md#inputs-outputs-and-types) returns its successful outcomes as `Promise<SentimentResult[]>`.
+
+### Candle types
+
+Defined in [CandleTypes.ts](../../../backend/Shared/types/domain/CandleTypes.ts) and owned by Shared. Adeptus Financiorum produces candles, The Emperor passes them to Librarium, and Librarium stores them.
+
+`CANDLE_INTERVALS` is the single list of intervals, `["1h", "1d"]`, and `CandleInterval` is derived from it. Librarium's table rule imports the list. A database file created before a change to the list keeps its old table rule.
+
+`Candle` is the price and volume of one company over one interval. All fields are required. There is no sector field: the sector follows from `companyId` through the company list.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `companyId` | `string` | Permanent Inquisitor company identifier. |
+| `interval` | `CandleInterval` | `1h` or `1d`. |
+| `startAt` | `string` | `YYYY-MM-DDTHH:mm:ss.sssZ` format. For `1h`, the real UTC instant at which the candle starts. For `1d`, a date label: the trading date in the exchange's own time zone, written as `YYYY-MM-DDT00:00:00.000Z`. It means "that trading day", not a real instant, and joining with sentiment by date uses this date. |
+| `open`, `high`, `low`, `close` | `number` | Finite and greater than 0, with `high` not below `low`. |
+| `volume` | `number` | Whole number, 0 or more. |
+
+`CandleRequest` asks for the candles of one company.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `company` | `Company` | Yes | Company to fetch. |
+| `interval` | `CandleInterval` | Yes | Interval to fetch. |
+| `from` | `string` | No | UTC timestamp of the earliest candle start wanted. Without it, or when it is older than 727 days, the module fetches from 727 days back, so the caller never needs to know Yahoo's limits. |
+
+### Global analysis row types
+
+Defined in [GlobalAnalysisRowTypes.ts](../../../backend/Shared/types/analysis-datasets/GlobalAnalysisRowTypes.ts) and owned by Shared. Librarium builds, stores, and reads the rows. The Emperor triggers the refresh and serves the rows through MainApp.
+
+`SENTIMENT_SCORES` is the single map from a rating to its number: `very-pessimistic` is -2, `pessimistic` -1, `neutral` 0, `optimistic` 1, and `very-optimistic` 2. `SentimentScore` is the union `-2 | -1 | 0 | 1 | 2`, derived from it. Librarium's table rule imports the map. A database file created before a change to the map keeps its old table rule.
+
+`GlobalAnalysisRow` is one company over one 1h candle, with its daily volume and the applicable sentiment score for each window. All fields are required. The three nullable fields contain `null` when their source data is missing.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `companyId` | `string` | Permanent Inquisitor company identifier. |
+| `interval` | `"1h"` | The candle length. Only `1h` exists today. |
+| `startAt` | `string` | Real UTC start of the candle, `YYYY-MM-DDTHH:mm:ss.sssZ` format. |
+| `open`, `high`, `low`, `close` | `number` | Copied from the `1h` candle. |
+| `volume` | `number` | Volume of the `1h` candle. |
+| `dailyVolume` | `number \| null` | Volume of the `1d` candle of the candle's trading date at the company's exchange. `null` when that daily candle is not stored, for example today's. |
+| `sentiment1d` | `SentimentScore \| null` | Score of the 1-day sentiment that applies to this candle. `null` when no run applies. |
+| `sentiment3d` | `SentimentScore \| null` | Same, for the 3-day window. |
+| `sentiment14d` | `SentimentScore \| null` | Same, for the 14-day window. |
+| `sector` | `Sector` | The canonical `Company.sector` of the company. |
+
+Which run applies to a candle is defined in [Communication](../Librarium/Communication.md#global-analysis-rows). The three sentiment fields correspond to the 1-, 3-, and 14-day windows by duration.
+
+`GlobalAnalysisRowFilters` is the query contract used by The Emperor and Librarium to read global analysis rows. All fields are optional: `companyId` (`string`), `sector` (`Sector`), `from` (inclusive) and `to` (exclusive) UTC timestamps on `startAt`, `latest` (`boolean`, keeps only the newest candle per company), and `limit` (positive whole `number`). `from` must be earlier than `to` when both are given. The API requires `from` and `to` unless `latest` is true.
 
 ### Sector types
 
-- [`Sector`](../../../backend/Shared/types/SectorTypes.ts)
+- [`Sector`](../../../backend/Shared/types/domain/SectorTypes.ts)
 
 ### Company
 
-- [`Company`](../../../backend/Shared/types/CompanyTypes.ts)
+- The required fields are `companyId: string`, `name: string`, `ticker: string`, `exchange: string`, and `sector: Sector`. `sector` is the canonical company classification. [Value List](ValueList.md#semiconductors--hardware-technology-listings) defines additional sentiment eligibility.
+- [`Company`](../../../backend/Shared/types/domain/CompanyTypes.ts) gains a required `yahooSymbol: string`, the [Yahoo Finance symbol](ValueList.md#yahoo-symbols).
 
 ## Open decisions
 
-- The market data record type is still open.
+- None.

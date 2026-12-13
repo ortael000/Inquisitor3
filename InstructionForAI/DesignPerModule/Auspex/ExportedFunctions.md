@@ -5,26 +5,21 @@ Module: [Auspex](Auspex.md)
 
 ## Purpose and scope
 
-The public catalog of predefined Auspex analyses that The Emperor can run.
+The public entry point of Auspex for The Emperor. It re-exports [`runSentimentBatch`](GlobalFunctions.md); there is one function for every sector, so adding a sector needs no new export.
 
 ## Inputs, outputs, and types
 
-Each export follows the shared [AnalysisRunner](../Shared/GlobalType.md#analysis-result-types) contract. Both sentiment runners take zero arguments and return `Promise<SentimentResult[]>`.
-
-| Export | Sector | Prompt |
-| --- | --- | --- |
-| `runNasdaqAiSentiment` | `nasdaq-ai` | `nasdaq-ai.sentiment` |
-| `runNasdaqItSentiment` | `nasdaq-it` | `nasdaq-it.sentiment` |
+`runSentimentBatch(sector: Sector, windowsDays?)` returns `Promise<SentimentResult[]>`. The prompt identifier is derived as `${sector}.sentiment`. See [Global functions](GlobalFunctions.md) for the full contract.
 
 ## Logic and behavior
 
-Each runner passes its sector and prompt identifier to `runSentimentBatch`. The batch applies the shared default windows of 3 and 14 days and controls concurrency. A runner returns the successful results, which may be an empty array.
+The batch applies the shared default windows of 1, 3, and 14 days and controls concurrency. It returns the successful results, which may be an empty array.
 
 ## Dependencies
 
-- Calls [Global functions](GlobalFunctions.md) (AUS-02) to run the batch.
-- Uses [GlobalType](../Shared/GlobalType.md#analysis-result-types) (SHR-01) for the runner and result types.
+- Calls [Global functions](GlobalFunctions.md) (AUS-02).
+- Uses [GlobalType](../Shared/GlobalType.md#analysis-result-types) (SHR-01) for the result type.
 
 ## Verification
 
-Strict TypeScript checking passed. With mocked DeepSeek responses, both runners returned 18 results when all calls succeeded, 17 after a single malformed response or final HTTP 400, and an empty array when all calls returned HTTP 401.
+Strict TypeScript checking and the [three-window offline check](GlobalFunctions.md#verification) exercised the public batch export.

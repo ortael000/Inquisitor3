@@ -1,4 +1,6 @@
 // Assembles a research prompt for one company and one time window ending at the run time.
+import { isPositiveWholeNumber, isUtcTimestamp } from "../../Shared/Helpers/valueChecks.ts";
+
 const dayMs = 86_400_000;
 
 export function buildFinalPrompt(
@@ -10,14 +12,13 @@ export function buildFinalPrompt(
 ): string {
   if (!rawPrompt.trim()) throw new Error("The prompt body must not be blank.");
   if (!companyName.trim()) throw new Error("The company name must not be blank.");
-  if (!Number.isSafeInteger(windowDays) || windowDays <= 0) {
+  if (!isPositiveWholeNumber(windowDays)) {
     throw new Error("The search window must be a positive whole number of days.");
   }
-  const end = new Date(runAt);
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(runAt) ||
-      !Number.isFinite(end.getTime()) || end.toISOString() !== runAt) {
+  if (!isUtcTimestamp(runAt)) {
     throw new Error("The run time must be a UTC timestamp in YYYY-MM-DDTHH:mm:ss.sssZ format.");
   }
+  const end = new Date(runAt);
   const start = new Date(end.getTime() - windowDays * dayMs);
   if (!Number.isFinite(start.getTime())) throw new Error("The search window cannot be represented as UTC dates.");
   if (!responseFormat.trim()) throw new Error("The response format must not be blank.");

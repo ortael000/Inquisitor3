@@ -1,14 +1,31 @@
 // Sends a DeepSeek web-search request with the configured timeout and retry policy.
 import { setTimeout as sleep } from "node:timers/promises";
+import { isRecord } from "../../Shared/Helpers/valueChecks.ts";
+import { getDeepSeekModel, getDeepSeekTimeoutMs } from "../EnvVariable/deepSeekConfig.ts";
 
 const deepSeekUrl = "https://api.deepseek.com/chat/completions";
-export const deepSeekModel = "deepseek-flash";
-const timeoutMs = 120_000;
+export const deepSeekModel = getDeepSeekModel();
+const timeoutMs = getDeepSeekTimeoutMs();
 const retryDelaysMs = [2_000, 5_000];
+const maxRetryAfterMs = 30_000;
+const maxJitterMs = 1_000;
 const maxErrorDetail = 200;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+export class DeepSeekTimeoutError extends Error {
+  constructor() {
+    super("The DeepSeek request timed out.");
+  }
+}
+
+// Uses the Retry-After header (seconds or HTTP date) when present, capped, plus a little jitter.
+function retryDelay(response: Response | undefined, attempt: number): number {
+  const header = response?.headers.get("retry-after")?.trim();
+  let delayMs = retryDelaysMs[attempt];
+  if (header) {
+    const waitMs = /^\d+$/.test(header) ? Number(header) * 1_000 : Date.parse(header) - Date.now();
+    if (Number.isFinite(waitMs) && waitMs >= 0) delayMs = Math.min(waitMs, maxRetryAfterMs);
+  }
+  return delayMs + Math.random() * maxJitterMs;
 }
 
 function describeErrorBody(body: string): string {
@@ -23,7 +40,7 @@ function describeErrorBody(body: string): string {
   return text ? `: ${text}` : "";
 }
 
-// Retries rate limits, server errors, and network failures; other errors and timeouts fail at once.
+// Retries rate limits, server errors, and network failures; other errors fail at once and a timeout throws DeepSeekTimeoutError.
 export async function postToDeepSeek(apiKey: string, prompt: string): Promise<string> {
   for (let attempt = 0; ; attempt++) {
     const canRetry = attempt < retryDelaysMs.length;
@@ -44,9 +61,9 @@ export async function postToDeepSeek(apiKey: string, prompt: string): Promise<st
       });
       body = await response.text();
     } catch {
-      if (signal.aborted) throw new Error("The DeepSeek request timed out.");
+      if (signal.aborted) throw new DeepSeekTimeoutError();
       if (canRetry) {
-        await sleep(retryDelaysMs[attempt]);
+        await sleep(retryDelay(undefined, attempt));
         continue;
       }
       throw new Error("The DeepSeek request failed.");
@@ -54,7 +71,7 @@ export async function postToDeepSeek(apiKey: string, prompt: string): Promise<st
 
     if (response.ok) return body;
     if (canRetry && (response.status === 429 || response.status >= 500)) {
-      await sleep(retryDelaysMs[attempt]);
+      await sleep(retryDelay(response, attempt));
       continue;
     }
     throw new Error(`DeepSeek returned HTTP ${response.status}${describeErrorBody(body)}.`);

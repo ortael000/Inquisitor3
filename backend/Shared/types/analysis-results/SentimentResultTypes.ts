@@ -1,5 +1,5 @@
 // Defines the shared analysis results, runner contract, and sentiment ratings.
-import type { Sector } from "./SectorTypes.ts";
+import type { Sector } from "../domain/SectorTypes.ts";
 
 /** The approved sentiment ratings, the single source for runtime checks and the Sentiment type. */
 export const SENTIMENTS = [
@@ -43,8 +43,12 @@ export interface SentimentResultFilters {
   sector?: Sector;
   promptId?: string;
   windowDays?: number;
-  /** Required inclusive start, a UTC timestamp in Date.toISOString() format. */
-  from: string;
-  /** Required exclusive end, a UTC timestamp in Date.toISOString() format, later than from. */
-  to: string;
+  /** Inclusive start, a UTC timestamp in Date.toISOString() format. */
+  from?: string;
+  /** Exclusive end, a UTC timestamp in Date.toISOString() format, later than from. */
+  to?: string;
+  /** When true, keeps only the most recent row for each company and window. */
+  latest?: boolean;
+  /** Positive whole number that caps the rows returned. Omit for no cap. */
+  limit?: number;
 }

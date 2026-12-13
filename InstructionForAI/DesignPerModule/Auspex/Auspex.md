@@ -12,23 +12,23 @@ Gathers company analyses by sending prompts to an AI API that searches the web. 
 
 | Component | Design | Proposed folder | Responsibility | Workbook ID |
 |---|---|---|---|---|
-| Call functions | [CallFunctions.md](CallFunctions.md) | `CallFunctions/` | One call function per AI provider, starting with DeepSeek. Take one prompt, one company, and one time window, call the AI API, verify the answer, and return a typed result. | AUS-01 |
+| Call functions | [CallFunctions.md](CallFunctions.md) | `CallFunctions/` | Define the answer format and field validation for each research analysis. The DeepSeek sentiment call returns a typed result for one company and window. | AUS-01 |
 | Global functions | [GlobalFunctions.md](GlobalFunctions.md) | `GlobalFunctions/` | Run sentiment analysis for a sector and one or more windows, with up to three company calls at a time. | AUS-02 |
 | Prompts | [Prompts.md](Prompts.md) | `Prompts/` | Prompt texts, one Markdown file per industry sector and analysis type. | AUS-03 |
-| Helpers | [Helpers.md](Helpers.md) | `Helpers/` | Load and check templates, assemble prompts, and send DeepSeek web-search requests. | AUS-04 |
+| Helpers | [Helpers.md](Helpers.md) | `Helpers/` | Run DeepSeek web-search analyses with a supplied answer format and validator, using helpers to prepare prompts, send requests, and read replies. | AUS-04 |
 | EnvVariable | [EnvVariable.md](EnvVariable.md) | `EnvVariable/` | Reads and validates `DEEPSEEK_API_KEY` from the backend process environment. | AUS-05 |
-| Exported Functions | [ExportedFunctions.md](ExportedFunctions.md) | Module root (`index.ts`) | Exposes predefined, zero-argument analysis runners to The Emperor. | AUS-06 |
+| Exported Functions | [ExportedFunctions.md](ExportedFunctions.md) | Module root (`index.ts`) | Exposes `runSentimentBatch(sector)` to The Emperor. | AUS-06 |
 
 ## Public contract
 
-The Emperor imports named, zero-argument runners from [Exported Functions](ExportedFunctions.md). Each runner uses the shared `AnalysisRunner` contract and returns a promise of results for its analysis type.
+The Emperor imports `runSentimentBatch` from [Exported Functions](ExportedFunctions.md) and passes the sector. A caller wraps it as `() => runSentimentBatch(sector)` to satisfy the shared `AnalysisRunner` contract.
 
 ## Agreed decisions
 
-- **AI provider:** DeepSeek first. The call function uses `deepseek-flash` with its built-in web search tool (`deepseek_web_search`). Each provider gets its own call function that returns the same result type.
+- **AI provider:** DeepSeek first. The research helper uses `deepseek-flash` with its built-in web search tool (`deepseek_web_search`). Each analysis defines its result type and validates the fields returned by the provider.
 - **Analysis definition:** an analysis is defined by an industry sector, an analysis type with its expected output, and a time window. The sector and analysis type select the prompt. The call function passes the window in days and the run time to [Helpers](Helpers.md), which writes the relative window and its exact UTC bounds into the prompt.
 - **Prompts:** any prompt file named `<sector>.sentiment.md` for a sector in `SECTORS` can be used without a code change. Prompts name no specific company.
-- **Failure handling:** the core call retries temporary provider errors (HTTP 429, 5xx, network failures) up to twice. The batch skips failed calls and returns the successful results.
+- **Failure handling:** the core call retries temporary provider errors (HTTP 429, 5xx, network failures) up to twice, honouring `Retry-After`, and retries once more after a timeout or an unusable model answer. The batch skips failed calls and returns the successful results.
 - **Market data:** out of scope. Adeptus Financiorum handles it.
 
 ## Dependencies

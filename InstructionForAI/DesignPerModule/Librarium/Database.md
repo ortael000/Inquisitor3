@@ -5,7 +5,7 @@ Module: [Librarium](Librarium.md)
 
 ## Purpose and scope
 
-The Emperor supplies the SQLite path. The default project location is `backend/Librarium/Database/librarium.sqlite`. Git ignores that path and its SQLite sidecar files.
+The Emperor supplies the SQLite path. The default project location is `backend/Librarium/Database/librarium.sqlite`. Git ignores that path and its SQLite sidecar files. The file runs in WAL mode, set by TableBuilder, so reads do not block a write. A nightly dated copy (`librarium-YYYY-MM-DD.sqlite`) is written by `npm run backup` into a `backups/` folder next to the database, or `BACKUP_DIR`. The backup is the recovery copy, so copy that folder off the machine. The scheduling belongs to deployment.
 
 ## Inputs, outputs, and types
 
@@ -14,6 +14,8 @@ Not applicable: this component is the data store itself.
 ## Logic and behavior
 
 Not applicable.
+
+The first load of 2026-12-12 stored 150,288 hourly and 20,670 daily candles for 44 companies (about 2 years, 16 MB for the whole database). The candle table grows by roughly 10 MB a year at 44 companies and about 45 MB a year at 200.
 
 ## Dependencies
 
@@ -28,4 +30,4 @@ On 2026-12-08, the default database was initialized and passed SQLite's integrit
 
 ## Open decisions
 
-- Backup approach, if any.
+- Off-machine copy and retention of old backups, to be settled with deployment.

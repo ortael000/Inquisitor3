@@ -1,0 +1,336 @@
+.mainLayout {
+  min-height: 100vh;
+  background: var(--lay-bg);
+  color: var(--lay-text);
+  font-family: var(--lay-font);
+  font-variant-numeric: tabular-nums;
+  --mantine-font-family: var(--lay-font);
+  --mantine-radius-default: var(--lay-radius-control);
+  --lay-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mainLayout ::selection {
+  background: color-mix(in srgb, var(--lay-accent) 30%, transparent);
+}
+
+.mainLayout :focus-visible {
+  outline: 2px solid var(--lay-accent);
+  outline-offset: 2px;
+}
+
+/* Desk: a night-time trading desk. Ink blue ground, one amber accent. */
+.mainLayout[data-layout="desk"] {
+  --lay-bg: #0b0e14;
+  --lay-panel: #121722;
+  --lay-text: #dde3ef;
+  --lay-muted: #8793a8;
+  --lay-border: #232b3d;
+  --lay-accent: #f5b544;
+  --lay-radius: 12px;
+  --lay-radius-control: 8px;
+  --lay-shadow: none;
+  --lay-font: "Segoe UI Variable Text", "Segoe UI", Aptos, Roboto, "Helvetica Neue", sans-serif;
+  --lay-data-font: "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
+  --chart-height: max(520px, calc(100vh - 230px));
+}
+
+/* Studio: a bright product. Cool grey ground, white cards that float, one indigo accent. */
+.mainLayout[data-layout="studio"] {
+  --lay-bg: #eef0f7;
+  --lay-panel: #ffffff;
+  --lay-text: #151a2d;
+  --lay-muted: #5b6478;
+  --lay-border: #e3e6f0;
+  --lay-accent: #4f46e5;
+  --lay-radius: 16px;
+  --lay-radius-control: 10px;
+  --lay-shadow: 0 1px 2px rgba(21, 26, 45, 0.06), 0 12px 28px -12px rgba(21, 26, 45, 0.18);
+  --lay-font: Aptos, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --lay-data-font: var(--lay-font);
+  --chart-height: 640px;
+}
+
+/* Report: an editorial page. Warm paper, ink, one oxblood accent. */
+.mainLayout[data-layout="report"] {
+  --lay-bg: #f6f1e7;
+  --lay-panel: #fbf8f1;
+  --lay-text: #1f1a14;
+  --lay-muted: #6b6254;
+  --lay-border: #d6cdb9;
+  --lay-accent: #8c2f1b;
+  --lay-radius: 4px;
+  --lay-radius-control: 4px;
+  --lay-shadow: none;
+  --lay-font: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --lay-data-font: var(--lay-font);
+  --chart-height: 560px;
+}
+
+.layBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--lay-text);
+}
+
+.layBrandMark {
+  flex: none;
+  color: var(--lay-accent);
+}
+
+/* Imperium: a gilded gothic hall. Green-black ground, aged gold, one blood-red for losses. */
+.mainLayout[data-layout="imperium"] {
+  --lay-bg: #0c0f0d;
+  --lay-panel: #141a16;
+  --lay-text: #e6dfcb;
+  --lay-muted: #a39c84;
+  --lay-border: #3d3524;
+  --lay-accent: #cba84f;
+  --lay-radius: 2px;
+  --lay-radius-control: 2px;
+  --lay-shadow: none;
+  --lay-font: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --lay-data-font: "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
+  --chart-height: max(520px, calc(100vh - 300px));
+}
+
+/* Every layout fades its page in once. Switching layouts remounts it, so the switch animates too. */
+.deskMain,
+.studioMain,
+.reportMain,
+.imperiumMain {
+  animation: layEnter 480ms var(--lay-ease) both;
+}
+
+@keyframes layEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deskMain,
+  .studioMain,
+  .reportMain,
+  .imperiumMain {
+    animation: none;
+  }
+}
+
+/* Desk */
+.deskBar {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  height: 48px;
+  padding: 0 20px;
+  background: var(--lay-panel);
+  border-bottom: 1px solid var(--lay-border);
+}
+
+.deskBrand {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.deskNav {
+  display: flex;
+  align-self: stretch;
+  gap: 4px;
+  flex: 1;
+}
+
+.deskNavLink {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
+  color: var(--lay-muted);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  transition: color 160ms var(--lay-ease), border-color 160ms var(--lay-ease);
+}
+
+.deskNavLink:hover {
+  color: var(--lay-text);
+}
+
+.deskNavLink.active {
+  color: var(--lay-text);
+  border-bottom-color: var(--lay-accent);
+}
+
+.deskMain {
+  padding: 16px 20px 20px;
+}
+
+/* Studio */
+.studioHeader {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: 64px;
+  padding: 0 32px;
+  background: var(--lay-panel);
+  box-shadow: var(--lay-shadow);
+}
+
+.studioBrand {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.studioNav {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+}
+
+.studioNavLink {
+  padding: 8px 14px;
+  border-radius: 999px;
+  color: var(--lay-muted);
+  text-decoration: none;
+  font-weight: 500;
+  transition: background 160ms var(--lay-ease), color 160ms var(--lay-ease);
+}
+
+.studioNavLink:hover {
+  color: var(--lay-text);
+  background: color-mix(in srgb, var(--lay-text) 6%, transparent);
+}
+
+.studioNavLink.active {
+  background: color-mix(in srgb, var(--lay-accent) 12%, transparent);
+  color: var(--lay-accent);
+}
+
+.studioMain {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 32px;
+}
+
+/* Report */
+.reportMasthead {
+  position: relative;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 40px 24px 16px;
+  text-align: center;
+  border-bottom: 3px double var(--lay-border);
+}
+
+.reportSwitcher {
+  position: absolute;
+  top: 16px;
+  right: 24px;
+}
+
+.reportBrand {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.reportNav {
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+  margin-top: 14px;
+}
+
+.reportNavLink {
+  padding-bottom: 2px;
+  border-bottom: 1px solid transparent;
+  color: var(--lay-muted);
+  text-decoration: none;
+  font-style: italic;
+  transition: color 160ms var(--lay-ease), border-color 160ms var(--lay-ease);
+}
+
+.reportNavLink:hover {
+  color: var(--lay-text);
+}
+
+.reportNavLink.active {
+  color: var(--lay-accent);
+  border-bottom-color: var(--lay-accent);
+}
+
+.reportMain {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+}
+
+/* Imperium */
+.imperiumHeader {
+  position: relative;
+  padding: 28px 24px 14px;
+  text-align: center;
+  border-bottom: 4px double var(--lay-border);
+}
+
+.imperiumSwitcher {
+  position: absolute;
+  top: 16px;
+  right: 24px;
+}
+
+.imperiumBrand {
+  flex-direction: column;
+  gap: 6px;
+  color: var(--lay-accent);
+  font-size: 30px;
+  font-variant: small-caps;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  line-height: 1;
+}
+
+.imperiumNav {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  margin-top: 14px;
+}
+
+.imperiumNavLink {
+  padding-bottom: 3px;
+  border-bottom: 1px solid transparent;
+  color: var(--lay-muted);
+  text-decoration: none;
+  font-size: 14px;
+  font-variant: small-caps;
+  letter-spacing: 0.14em;
+  transition: color 160ms var(--lay-ease), border-color 160ms var(--lay-ease);
+}
+
+.imperiumNavLink:hover {
+  color: var(--lay-text);
+}
+
+.imperiumNavLink.active {
+  color: var(--lay-accent);
+  border-bottom-color: var(--lay-accent);
+}
+
+.imperiumMain {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 24px 24px 32px;
+}

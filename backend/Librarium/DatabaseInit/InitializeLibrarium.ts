@@ -2,10 +2,53 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { SENTIMENTS } from "../../Shared/types/AnalysisResultTypes.ts";
+import { SENTIMENTS } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
+import { SENTIMENT_SCORES } from "../../Shared/types/analysis-datasets/GlobalAnalysisRowTypes.ts";
+import { CANDLE_INTERVALS } from "../../Shared/types/domain/CandleTypes.ts";
+import { SECTORS } from "../../Shared/ValueList/Sectors.ts";
 
-// The shared ratings are fixed lowercase words, so quoting them directly is safe.
-const allowedSentiments = SENTIMENTS.map(value => `'${value}'`).join(", ");
+// The shared lists hold fixed lowercase words, so quoting them directly is safe.
+const quoteList = (values: readonly string[]): string => values.map(value => `'${value}'`).join(", ");
+const allowedSentiments = quoteList(SENTIMENTS);
+
+// One row per company, interval, and start time. WITHOUT ROWID stores the rows in primary key order.
+const createCandleTable = `
+  CREATE TABLE market_candles (
+    companyId TEXT NOT NULL,
+    interval TEXT NOT NULL CHECK (interval IN (${quoteList(CANDLE_INTERVALS)})),
+    startAt TEXT NOT NULL,
+    open REAL NOT NULL CHECK (open > 0),
+    high REAL NOT NULL CHECK (high > 0),
+    low REAL NOT NULL CHECK (low > 0),
+    close REAL NOT NULL CHECK (close > 0),
+    volume INTEGER NOT NULL CHECK (volume >= 0),
+    CHECK (high >= low),
+    PRIMARY KEY (companyId, interval, startAt)
+  ) STRICT, WITHOUT ROWID;
+`;
+
+// One row per company and 1h candle. The scores and sectors are quoted from the shared lists. A NULL passes a CHECK.
+const allowedScores = Object.values(SENTIMENT_SCORES).join(", ");
+const sentiment1dColumn = `sentiment1d INTEGER CHECK (sentiment1d IN (${allowedScores}))`;
+const createGlobalAnalysisTable = `
+  CREATE TABLE global_analysis_rows (
+    companyId TEXT NOT NULL,
+    interval TEXT NOT NULL CHECK (interval = '1h'),
+    startAt TEXT NOT NULL,
+    open REAL NOT NULL CHECK (open > 0),
+    high REAL NOT NULL CHECK (high > 0),
+    low REAL NOT NULL CHECK (low > 0),
+    close REAL NOT NULL CHECK (close > 0),
+    volume INTEGER NOT NULL CHECK (volume >= 0),
+    dailyVolume INTEGER CHECK (dailyVolume >= 0),
+    ${sentiment1dColumn},
+    sentiment3d INTEGER CHECK (sentiment3d IN (${allowedScores})),
+    sentiment14d INTEGER CHECK (sentiment14d IN (${allowedScores})),
+    sector TEXT NOT NULL CHECK (sector IN (${quoteList(SECTORS)})),
+    CHECK (high >= low),
+    PRIMARY KEY (companyId, interval, startAt)
+  ) STRICT, WITHOUT ROWID;
+`;
 
 export function initializeLibrarium(databasePath: string): void {
   mkdirSync(dirname(databasePath), { recursive: true });
@@ -13,8 +56,14 @@ export function initializeLibrarium(databasePath: string): void {
   try {
     // Wait up to 5 seconds when another connection holds the file.
     database.exec("PRAGMA busy_timeout = 5000");
+    // WAL lets readers and the writer work at once; it persists in the file and cannot be set inside a transaction.
+    database.exec("PRAGMA journal_mode = WAL");
     database.exec("BEGIN IMMEDIATE");
     const version = database.prepare("PRAGMA user_version").get()?.user_version;
+    if (version !== 0 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6 && version !== 7) {
+      throw new Error(`Unsupported Librarium schema version: ${version}`);
+    }
+    // Apply the schema changes inside one transaction so stored data is kept.
     if (version === 0) {
       database.exec(`
         CREATE TABLE sentiment_results (
@@ -31,10 +80,26 @@ export function initializeLibrarium(databasePath: string): void {
           rationale TEXT NOT NULL CHECK (length(trim(rationale)) > 0),
           PRIMARY KEY (companyId, sector, analysisType, provider, runAt, windowDays)
         ) STRICT;
-        PRAGMA user_version = 2;
       `);
-    } else if (version !== 2) {
-      throw new Error(`Unsupported Librarium schema version: ${version}`);
+    }
+    if (version === 0 || version === 2) {
+      // Version 3 added the runAt index that the API's date filters use.
+      database.exec("CREATE INDEX sentiment_results_runAt ON sentiment_results (runAt)");
+    }
+    if (version === 0 || version === 2 || version === 3) {
+      // Version 4 adds the market candles.
+      database.exec(createCandleTable);
+    }
+    if (version === 5) {
+      database.exec("ALTER TABLE analysis_rows RENAME TO global_analysis_rows");
+    }
+    if (version === 5 || version === 6) {
+      database.exec(`ALTER TABLE global_analysis_rows ADD COLUMN ${sentiment1dColumn}`);
+    } else if (version !== 7) {
+      database.exec(createGlobalAnalysisTable);
+    }
+    if (version !== 7) {
+      database.exec("PRAGMA user_version = 7");
     }
     database.exec("COMMIT");
   } finally {

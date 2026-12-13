@@ -3,14 +3,28 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.18.0"
+    "node": ">=24.0.0"
   },
   "scripts": {
     "typecheck": "tsc",
+    "sentiment:sector:ai": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/sentiment/runSectorAnalysis.ts --sector nasdaq-ai",
+    "sentiment:sector:it": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/sentiment/runSectorAnalysis.ts --sector nasdaq-it",
+    "sentiment:sector:automotive": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/sentiment/runSectorAnalysis.ts --sector automotive-us-europe",
+    "sentiment:sector:semiconductors": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/sentiment/runSectorAnalysis.ts --sector semiconductors-hardware",
+    "sentiment:sector:defense": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/sentiment/runSectorAnalysis.ts --sector defense-weapons-us-europe",
+    "sentiment:all": "npm run sentiment:sector:ai && npm run sentiment:sector:it && npm run sentiment:sector:automotive && npm run sentiment:sector:semiconductors && npm run sentiment:sector:defense",
+    "api": "node --env-file=backend/.env.local backend/TheEmperor/MainApp/Server.ts",
+    "run:market": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/market/runMarketDataUpdate.ts",
+    "run:global-analysis": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/analysis/runGlobalAnalysisRowsRefresh.ts",
+    "backup": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/data/runLibrariumBackup.ts",
+    "export:csv": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/data/exportSentimentCsv.ts",
     "test": "node --test \"**/*.test.ts\""
   },
   "devDependencies": {
-    "@types/node": "^22.18.0",
+    "@types/node": "^24.0.0",
     "typescript": "^5.9.0"
+  },
+  "dependencies": {
+    "yahoo-finance2": "^4.0.6"
   }
 }

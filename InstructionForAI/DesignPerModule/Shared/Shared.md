@@ -4,7 +4,7 @@ Status: In design · Language: TypeScript · Root folder: `backend/Shared/`
 
 ## Purpose
 
-Holds what every module shares: the global types, the sentiment ratings (`SENTIMENTS`), the company list, and the sector list. Shared is a library, not a workflow module. It has no functions for other modules to call, and every module, including Imperial Light, may import it.
+Holds what every module shares: the global types, the sentiment ratings (`SENTIMENTS`), the company list, the sector list, the global analysis row type, the exchange time zones, and the pure helpers in `Helpers/`. Shared is a library, not a workflow module. It has no functions for other modules to call, and every module, including Imperial Light, may import it.
 
 ## Components
 
@@ -12,13 +12,14 @@ Holds what every module shares: the global types, the sentiment ratings (`SENTIM
 
 | Component | Design | Proposed folder | Responsibility | Workbook ID |
 |---|---|---|---|---|
-| GlobalType | [GlobalType.md](GlobalType.md) | `types/` | Types shared by several modules, such as the company, the sector, and the stored research results. Librarium's tables follow these types. | SHR-01 |
-| Value List | [ValueList.md](ValueList.md) | `ValueList/` | The company list, the sector list, and default sentiment search windows. | SHR-02 |
+| GlobalType | [GlobalType.md](GlobalType.md) | `types/` | Types shared by several modules, such as the company, the sector, the stored research results, the price candles, and the global analysis row. Librarium's tables follow these types. | SHR-01 |
+| Helpers | [Helpers.md](Helpers.md) | `Helpers/` | Pure helpers used by several modules: the value checks `isRecord`, `isUtcTimestamp`, and `isPositiveWholeNumber`, and the date helper `tradingDate`. | SHR-03 |
+| Value List | [ValueList.md](ValueList.md) | `ValueList/` | The canonical company list, sentiment sector eligibility, the sector list, default sentiment search windows, and the time zone of each exchange. | SHR-02 |
 
 ## Rules
 
 - Shared imports nothing from any other module.
-- Shared holds only types and constant data. It has no code with side effects, no file, network, or database access, and no Node-only dependency, so Imperial Light can import it in the browser.
+- Shared holds only types, constant data, and small pure helper functions. It has no code with side effects, no file, network, or database access, and no Node-only dependency, so Imperial Light can import it in the browser.
 - Each shared type and list is defined once here. Modules import it and never keep a copy.
 - Auspex reads the company list for sector sentiment batches. The Emperor uses it to supply companies to Adeptus Financiorum and to serve the list to Imperial Light.
 

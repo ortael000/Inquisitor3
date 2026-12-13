@@ -1,31 +1,35 @@
 # Call functions (Adeptus Financiorum)
 
-Status: In design · Workbook ID: ADF-01 · Proposed folder: `backend/AdeptusFinanciorum/CallFunctions/`
+Status: Tested · Workbook ID: ADF-01 · Folder: `backend/AdeptusFinanciorum/CallFunctions/`
 Module: [Adeptus Financiorum](AdeptusFinanciorum.md)
 
 ## Purpose and scope
 
-Fetch market data for one company from the market data API and verify it.
+Fetch the candles of one company and one interval from Yahoo Finance. File: `fetchYahooCandles.ts`.
 
 ## Inputs, outputs, and types
 
-Open.
+`fetchYahooCandles(request: CandleRequest, now: Date): Promise<Candle[]>`. Both types are [Shared candle types](../Shared/GlobalType.md#candle-types).
 
 ## Logic and behavior
 
-Open.
+1. `period1` is the later of `request.from` and `now` minus 727 days; without `from`, it is `now` minus 727 days.
+2. `period2` is `now`.
+3. Call the `yahoo-finance2` function `chart(request.company.yahooSymbol, { period1, period2, interval: request.interval, includePrePost: false })`. The module validates the answer itself, so the library's own strict result validation is turned off if the library offers it (module option `validateResult: false`).
+4. Pass the answer to [`readYahooChart`](Helpers.md) with the company ID, interval, and `now`.
+
+Any library or data error throws: unknown symbol, network failure, HTTP 429 (too many requests), or a structurally wrong answer. There is no retry helper: the library handles Yahoo's cookies, and the next run retries a failed company.
 
 ## Dependencies
 
-- Uses: TypeFinanciorum (ADF-03), EnvVariable (ADF-04), and GlobalType (SHR-01).
-- External: the market data API (open).
+- Calls: Helpers (ADF-05).
+- Uses: GlobalType (SHR-01).
+- External: Yahoo Finance through `yahoo-finance2` version 4.
 
 ## Verification
 
-Open.
+Offline tests with a fake network (`globalThis.fetch`), in [`fetchCandleBatch.test.ts`](../../../backend/AdeptusFinanciorum/GlobalFunctions/fetchCandleBatch.test.ts): the dates and options sent for a request with no `from`, a recent `from`, and a `from` older than 727 days; a library error is thrown to the caller.
 
 ## Open decisions
 
-- Market data source.
-- Data to collect: prices and volumes, and their frequency (hourly, daily).
-- Behavior on an API error or missing data.
+- None.

@@ -1,12 +1,12 @@
 # Librarium
 
-Status: In design · Language: TypeScript · Database: SQLite · Root folder: `backend/Librarium/`
+Status: Tested · Language: TypeScript · Database: SQLite · Root folder: `backend/Librarium/`
 
 ## Purpose
 
 Stores the results of Auspex and Adeptus Financiorum and makes them available for retrieval. Only The Emperor calls it.
 
-The local database, initializer, and read and write functions are tested for sentiment results. The market-data table and its operations are still in design.
+The local database stores sentiment results, market candles, and global analysis rows. In schema version 6, `global_analysis_rows` holds one row per 1h candle with its daily volume, sentiment scores, and sector.
 
 ## Components
 
@@ -26,10 +26,9 @@ The local database, initializer, and read and write functions are tested for sen
 
 ## Dependencies
 
-- Uses: GlobalType from Shared, including the `SENTIMENTS` list, and the `SECTORS` list from Value List. Both lists are read at runtime to check results.
+- Uses: GlobalType from Shared, including the `SENTIMENTS` list, the `CANDLE_INTERVALS` list, and the `SECTORS` list from Value List. The lists are read at runtime to check values.
 - External: SQLite through Node's built-in `node:sqlite`. The project requires Node.js 22.18 or later, as stated in the root README. The sentiment storage workflow was first verified on Node 22.17.1, before the latest changes.
 
 ## Open decisions
 
-1. Define the market-data table after Shared defines the market-data record.
-2. Decide the backup approach before operating on production data.
+1. Decide where backups are copied off the machine and how long they are kept, with deployment. Backups themselves exist: `backupLibrarium` in Communication and the `npm run backup` command.

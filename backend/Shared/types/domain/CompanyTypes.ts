@@ -7,5 +7,7 @@ export interface Company {
   name: string;
   ticker: string;
   exchange: string;
+  /** Symbol Yahoo Finance uses for this listing, for example "VOW3.DE". */
+  yahooSymbol: string;
   sector: Sector;
 }

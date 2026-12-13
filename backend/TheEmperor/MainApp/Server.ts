@@ -1,85 +1,156 @@
-// Serves stored sentiment results over a local, read-only HTTP API.
-import { createServer, type Server, type ServerResponse } from "node:http";
-import { fileURLToPath, pathToFileURL } from "node:url";
+// Serves stored sentiment results, global analysis rows, companies, and sectors over a local, read-only HTTP API.
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { pathToFileURL } from "node:url";
+import { getDatabasePath, getHost, getPort } from "../Config/emperorConfig.ts";
+import { initializeLibrarium } from "../../Librarium/DatabaseInit/InitializeLibrarium.ts";
+import { findGlobalAnalysisRows } from "../../Librarium/Communication/GlobalAnalysisRows.ts";
 import { findSentimentResults } from "../../Librarium/Communication/SentimentResults.ts";
-import type { SentimentResult, SentimentResultFilters } from "../../Shared/types/AnalysisResultTypes.ts";
+import type { SentimentResultFilters } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
+import type { GlobalAnalysisRowFilters } from "../../Shared/types/analysis-datasets/GlobalAnalysisRowTypes.ts";
+import { COMPANIES } from "../../Shared/ValueList/Companies.ts";
 import { SECTORS } from "../../Shared/ValueList/Sectors.ts";
 
-const host = "127.0.0.1";
-const port = 3000;
-const route = "/api/sentiment-results";
-const filterNames = ["from", "to", "sector", "companyId", "promptId", "windowDays"];
+const filterNames = ["from", "to", "sector", "companyId", "promptId", "windowDays", "latest", "limit"];
+const globalAnalysisRowFilterNames = ["from", "to", "sector", "companyId", "latest", "limit"];
+const defaultLimit = 1_000;
+const maxSentimentLimit = 5_000;
+// Global analysis rows are small, so a full response stays around 12 MB.
+const maxGlobalAnalysisRowLimit = 50_000;
+// Browsers on localhost, on any port, may read the API from a dev server.
+const localOrigin = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
-function readFilters(params: URLSearchParams): SentimentResultFilters {
+function checkParams(params: URLSearchParams, allowedNames: readonly string[]): void {
   for (const name of new Set(params.keys())) {
-    if (!filterNames.includes(name)) throw new RangeError(`Unknown filter: ${name}.`);
+    if (!allowedNames.includes(name)) throw new RangeError(`Unknown filter: ${name}.`);
     if (params.getAll(name).length > 1) throw new RangeError(`Send only one ${name}.`);
     if (!params.get(name)?.trim()) throw new RangeError(`${name} cannot be blank.`);
   }
+}
 
-  const from = params.get("from");
-  const to = params.get("to");
-  if (!from || !to) throw new RangeError("Both from and to are required.");
+function readGlobalAnalysisRowFilters(params: URLSearchParams): GlobalAnalysisRowFilters {
+  checkParams(params, globalAnalysisRowFilterNames);
+  const { from, to, sector, companyId, latest, limit } = readSharedFilters(params, maxGlobalAnalysisRowLimit);
+  return { from, to, sector, companyId, latest, limit };
+}
+
+function readFilters(params: URLSearchParams): SentimentResultFilters {
+  checkParams(params, filterNames);
+  const shared = readSharedFilters(params, maxSentimentLimit);
+  return { ...shared, promptId: params.get("promptId") ?? undefined, windowDays: readPositiveInteger(params, "windowDays") };
+}
+
+// Reads the filters both result routes accept; the caller has already checked the parameter names.
+function readSharedFilters(params: URLSearchParams, maxLimit: number) {
+
+  const latestParam = params.get("latest");
+  if (latestParam !== null && latestParam !== "true" && latestParam !== "false") {
+    throw new RangeError("latest must be true or false.");
+  }
+  const latest = latestParam === "true";
+
+  const from = params.get("from") ?? undefined;
+  const to = params.get("to") ?? undefined;
+  if (!latest && (!from || !to)) throw new RangeError("Both from and to are required unless latest=true.");
 
   const sectorParam = params.get("sector");
   const sector = SECTORS.find(value => value === sectorParam);
   if (sectorParam !== null && sector === undefined) throw new RangeError("Unknown sector.");
 
-  const windowParam = params.get("windowDays");
-  const windowDays = windowParam === null ? undefined : Number(windowParam);
-  if (windowParam !== null && (!/^\d+$/.test(windowParam) || !Number.isSafeInteger(windowDays) || windowDays === 0)) {
-    throw new RangeError("windowDays must be a positive whole number.");
-  }
+  const limit = readPositiveInteger(params, "limit") ?? defaultLimit;
+  if (limit > maxLimit) throw new RangeError(`limit cannot exceed ${maxLimit}.`);
 
   return {
     from,
     to,
     sector,
     companyId: params.get("companyId") ?? undefined,
-    promptId: params.get("promptId") ?? undefined,
-    windowDays,
+    latest,
+    limit,
   };
 }
 
-function sendJson(response: ServerResponse, status: number, body: SentimentResult[] | { error: string }): void {
+function readPositiveInteger(params: URLSearchParams, name: string): number | undefined {
+  const text = params.get(name);
+  if (text === null) return undefined;
+  const value = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(value) || value === 0) {
+    throw new RangeError(`${name} must be a positive whole number.`);
+  }
+  return value;
+}
+
+function sendJson(response: ServerResponse, status: number, body: unknown): void {
   response.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   response.end(JSON.stringify(body));
 }
 
-export function createSentimentServer(databasePath: string): Server {
+function allowLocalOrigin(request: IncomingMessage, response: ServerResponse): void {
+  response.setHeader("Vary", "Origin");
+  const origin = request.headers.origin;
+  if (origin && localOrigin.test(origin)) {
+    response.setHeader("Access-Control-Allow-Origin", origin);
+    response.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+  }
+}
+
+export function createMainAppServer(databasePath: string): Server {
   return createServer((request, response) => {
-    const url = URL.parse(request.url ?? "", `http://${host}:${port}`);
+    allowLocalOrigin(request, response);
+    const url = URL.parse(request.url ?? "", `http://${getHost()}:${getPort()}`);
     if (!url) {
       sendJson(response, 400, { error: "Invalid request URL." });
       return;
     }
-    if (url.pathname !== route) {
-      sendJson(response, 404, { error: "Unknown route." });
+    if (request.method === "OPTIONS") {
+      response.writeHead(204);
+      response.end();
       return;
     }
     if (request.method !== "GET") {
-      response.setHeader("Allow", "GET");
-      sendJson(response, 405, { error: "This endpoint accepts GET." });
+      response.setHeader("Allow", "GET, OPTIONS");
+      sendJson(response, 405, { error: "This API accepts GET." });
       return;
     }
 
     try {
-      const filters = readFilters(url.searchParams);
-      sendJson(response, 200, findSentimentResults(databasePath, filters));
+      switch (url.pathname) {
+        case "/api/health":
+          sendJson(response, 200, { status: "ok" });
+          return;
+        case "/api/companies":
+          sendJson(response, 200, COMPANIES);
+          return;
+        case "/api/sectors":
+          sendJson(response, 200, SECTORS);
+          return;
+        case "/api/sentiment-results":
+          sendJson(response, 200, findSentimentResults(databasePath, readFilters(url.searchParams)));
+          return;
+        case "/api/global-analysis-rows":
+          sendJson(response, 200, findGlobalAnalysisRows(databasePath, readGlobalAnalysisRowFilters(url.searchParams)));
+          return;
+        default:
+          sendJson(response, 404, { error: "Unknown route." });
+          return;
+      }
     } catch (error) {
       if (error instanceof RangeError) {
         sendJson(response, 400, { error: error.message });
         return;
       }
-      console.error("Could not read sentiment results:", error);
-      sendJson(response, 500, { error: "Could not read sentiment results." });
+      const dataset = url.pathname === "/api/global-analysis-rows" ? "global analysis rows" : "sentiment results";
+      console.error(`Could not read ${dataset}:`, error);
+      sendJson(response, 500, { error: `Could not read ${dataset}.` });
     }
   });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const databasePath = fileURLToPath(new URL("../../Librarium/Database/librarium.sqlite", import.meta.url));
-  createSentimentServer(databasePath).listen(port, host, () => {
-    console.log(`Sentiment API listening at http://${host}:${port}${route}`);
+  const databasePath = getDatabasePath();
+  const host = getHost();
+  const port = getPort();
+  initializeLibrarium(databasePath);
+  createMainAppServer(databasePath).listen(port, host, () => {
+    console.log(`MainApp API listening at http://${host}:${port}`);
   });
 }

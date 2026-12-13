@@ -1,25 +1,14 @@
 // Saves and queries complete sentiment results in Librarium.
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { SENTIMENTS, type SentimentResult, type SentimentResultFilters } from "../../Shared/types/AnalysisResultTypes.ts";
+import { SENTIMENTS, type SentimentResult, type SentimentResultFilters } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
+import { isPositiveWholeNumber, isUtcTimestamp } from "../../Shared/Helpers/valueChecks.ts";
 import { SECTORS } from "../../Shared/ValueList/Sectors.ts";
 
 const busyTimeoutMs = 5_000;
 
 function validateTimestamp(value: string): void {
-  const date = new Date(value);
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) ||
-      !Number.isFinite(date.getTime()) || date.toISOString() !== value) {
+  if (!isUtcTimestamp(value)) {
     throw new RangeError("Expected a UTC timestamp in YYYY-MM-DDTHH:mm:ss.sssZ format.");
-  }
-}
-
-function isTimestamp(value: unknown): value is string {
-  if (typeof value !== "string") return false;
-  try {
-    validateTimestamp(value);
-    return true;
-  } catch {
-    return false;
   }
 }
 
@@ -35,8 +24,8 @@ function readStoredResult(row: Record<string, unknown>): SentimentResult {
     !isText(promptId) ? "blank or missing prompt ID" :
     !isText(provider) ? "blank or missing provider" :
     !isText(model) ? "blank or missing model" :
-    !isTimestamp(runAt) ? "invalid run time" :
-    typeof windowDays !== "number" || !Number.isSafeInteger(windowDays) || windowDays <= 0 ? "invalid window" :
+    !isUtcTimestamp(runAt) ? "invalid run time" :
+    !isPositiveWholeNumber(windowDays) ? "invalid window" :
     !SENTIMENTS.some(value => value === sentiment) ? `unknown sentiment ${JSON.stringify(sentiment)}` :
     typeof sourceCount !== "number" || !Number.isSafeInteger(sourceCount) || sourceCount < 0 ? "invalid source count" :
     !isText(rationale) ? "blank or missing rationale" :
@@ -58,7 +47,7 @@ export function saveSentimentResults(databasePath: string, results: readonly Sen
 
   for (const result of results) {
     validateTimestamp(result.runAt);
-    if (!Number.isSafeInteger(result.windowDays) || result.windowDays <= 0 ||
+    if (!isPositiveWholeNumber(result.windowDays) ||
         !Number.isSafeInteger(result.sourceCount) || result.sourceCount < 0 ||
         !result.rationale.trim() || !result.promptId.trim() || !result.model.trim()) {
       throw new RangeError(
@@ -108,10 +97,15 @@ export function findSentimentResults(
   databasePath: string,
   filters: SentimentResultFilters,
 ): SentimentResult[] {
-  const { companyId, sector, promptId, windowDays, from, to } = filters;
-  validateTimestamp(from);
-  validateTimestamp(to);
-  if (from >= to) throw new RangeError("The start date must be earlier than the end date.");
+  const { companyId, sector, promptId, windowDays, from, to, latest, limit } = filters;
+  if (from !== undefined) validateTimestamp(from);
+  if (to !== undefined) validateTimestamp(to);
+  if (from !== undefined && to !== undefined && from >= to) {
+    throw new RangeError("The start date must be earlier than the end date.");
+  }
+  if (limit !== undefined && !isPositiveWholeNumber(limit)) {
+    throw new RangeError("The limit must be a positive whole number.");
+  }
   const conditions = [
     ["companyId = ?", companyId],
     ["sector = ?", sector],
@@ -133,13 +127,19 @@ export function findSentimentResults(
   try {
     database.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
     const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+    // The latest row per company and window is the first of each partition, newest run first.
+    const source = latest
+      ? `(SELECT *, ROW_NUMBER() OVER (
+           PARTITION BY companyId, windowDays ORDER BY runAt DESC, sector, analysisType, provider
+         ) AS rank FROM sentiment_results ${where}) WHERE rank = 1`
+      : `sentiment_results ${where}`;
     const rows = database.prepare(`
       SELECT companyId, sector, analysisType, promptId, provider, model, runAt, windowDays,
         sentiment, sourceCount, rationale
-      FROM sentiment_results
-      ${where}
+      FROM ${source}
       ORDER BY runAt DESC, companyId, sector, analysisType, provider, windowDays
-    `).all(...parameters);
+      ${limit === undefined ? "" : "LIMIT ?"}
+    `).all(...parameters, ...(limit === undefined ? [] : [limit]));
     return rows.map(readStoredResult);
   } finally {
     database.close();

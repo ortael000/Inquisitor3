@@ -5,7 +5,7 @@ Module: [Auspex](Auspex.md)
 
 ## Purpose and scope
 
-Reads the DeepSeek API key from the process environment. For local runs, load the ignored `backend/.env.local` with Node's `--env-file` option.
+Reads the DeepSeek API key and run settings from the process environment: `DEEPSEEK_MODEL` (default `deepseek-flash`), `DEEPSEEK_TIMEOUT_MS` (default 120000), and `DEEPSEEK_GROUP_SIZE` (default 3). A set but invalid number throws a configuration error. For local runs, load the ignored `backend/.env.local` with Node's `--env-file` option.
 
 ## Inputs, outputs, and types
 

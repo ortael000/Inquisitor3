@@ -1,36 +1,36 @@
-// Runs DeepSeek sentiment analysis for a sector in groups of up to three companies.
-import type { SentimentResult } from "../../Shared/types/AnalysisResultTypes.ts";
-import type { Sector } from "../../Shared/types/SectorTypes.ts";
-import { COMPANIES } from "../../Shared/ValueList/Companies.ts";
+// Runs DeepSeek sentiment analysis for a sector in groups of companies (DEEPSEEK_GROUP_SIZE, default 3).
+import type { SentimentResult } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
+import type { Sector } from "../../Shared/types/domain/SectorTypes.ts";
+import { COMPANIES, isCompanyInSector } from "../../Shared/ValueList/Companies.ts";
+import { isPositiveWholeNumber } from "../../Shared/Helpers/valueChecks.ts";
 import { SECTORS } from "../../Shared/ValueList/Sectors.ts";
 import { SENTIMENT_WINDOWS_DAYS } from "../../Shared/ValueList/SentimentWindows.ts";
 import { callDeepSeekSentiment } from "../CallFunctions/callDeepSeekSentiment.ts";
+import { getDeepSeekGroupSize } from "../EnvVariable/deepSeekConfig.ts";
 
 export async function runSentimentBatch(
   sector: Sector,
-  promptId: string,
   windowsDays: readonly number[] = SENTIMENT_WINDOWS_DAYS,
 ): Promise<SentimentResult[]> {
-  // Check the prompt and windows before making any calls.
-  if (!SECTORS.includes(sector) || promptId !== `${sector}.sentiment`) {
-    throw new Error("The prompt ID must match a known sector.");
-  }
+  // Check the sector and windows before making any calls.
+  if (!SECTORS.includes(sector)) throw new Error("The sector must be a known sector.");
+  const promptId = `${sector}.sentiment`;
 
   if (
     windowsDays.length === 0 ||
-    windowsDays.some(days => !Number.isSafeInteger(days) || days < 1) ||
+    windowsDays.some(days => !isPositiveWholeNumber(days)) ||
     new Set(windowsDays).size !== windowsDays.length
   ) {
     throw new Error("Provide one or more distinct positive whole numbers of days.");
   }
 
-  const companies = COMPANIES.filter(company => company.sector === sector);
+  const companies = COMPANIES.filter(company => isCompanyInSector(company, sector));
   const results: SentimentResult[] = [];
-  const groupSize = 3;
+  const groupSize = getDeepSeekGroupSize();
 
   for (const days of windowsDays) {
     for (let start = 0; start < companies.length; start += groupSize) {
-      // Start up to three calls together and wait for the group to finish.
+      // Start up to groupSize calls together and wait for the group to finish.
       const group = companies.slice(start, start + groupSize);
       const outcomes = await Promise.all(
         group.map(company => callDeepSeekSentiment(promptId, company, days)),
