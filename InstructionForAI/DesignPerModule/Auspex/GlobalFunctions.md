@@ -1,6 +1,6 @@
 # Global functions (Auspex)
 
-Status: Tested | Scope: DeepSeek sentiment batching | Workbook ID: AUS-02 | Folder: `backend/Auspex/GlobalFunctions/`
+Status: Tested | Scope: DeepSeek sentiment batching and news collection | Workbook ID: AUS-02 | Folder: `backend/Auspex/GlobalFunctions/`
 Module: [Auspex](Auspex.md)
 
 ## Purpose and scope
@@ -23,8 +23,12 @@ Returns `Promise<SentimentResult[]>` using the [shared result type](../Shared/Gl
 
 1. Validate the sector and windows (with the shared `isPositiveWholeNumber` check) before starting any calls.
 2. Select eligible companies from the canonical Shared list with `isCompanyInSector(company, sector)`. Send the derived prompt ID with each company so the same company can be assessed for each eligible sector.
-3. For each window, start the next group of up to three companies together with `Promise.all`. Wait for the group to finish before starting the next one.
+3. For each window, start the next group of companies (5 by default, set by `DEEPSEEK_GROUP_SIZE`) together with `Promise.all`. Wait for the group to finish before starting the next one.
 4. Append each result whose call reports success and log the cumulative count after each append. Log the sector, company ID, window, and reason for each failed call to standard error. Continue through all groups and windows. The core call owns response validation and provider retries.
+
+## Run a news batch
+
+[`runNewsBatch`](../../../backend/Auspex/GlobalFunctions/runNewsBatch.ts) takes `companies: readonly Company[]`, `dateFrom`, and `dateTo`, an optional `onCollection` callback, and returns `Promise<NewsCollection[]>`. Without a callback the list has one entry per company in the given order. With it, each collection is handed over as soon as its company is done, the returned list is empty, and an error thrown by the callback is logged without stopping the other companies. It rejects a bad date range before any call. Each company uses the prompt `<company.sector>.news`. Companies run in groups of `DEEPSEEK_GROUP_SIZE` (default 5), and each company fetches at most five pages at once. The steps are call, clean, then full text. A date declared by the page replaces DeepSeek's `publishedAt` and `publishedPrecision`. The date range is then checked again, and an item outside it is dropped and counted in `rejectedDateCount`. A difference of more than one day (by calendar date when either is a date only) is counted in `dateMismatchCount`. A failed company returns `ok: false` with no items. A failed page fetch leaves `fullText` empty and does not fail the company. Tested 2026-12-16. Each collection lists in `flaggedTexts` the stored texts that share little with their summary.
 
 ## Dependencies
 

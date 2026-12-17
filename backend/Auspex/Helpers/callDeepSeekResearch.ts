@@ -3,10 +3,10 @@ import type { Company } from "../../Shared/types/domain/CompanyTypes.ts";
 import type { RunFailure } from "../../Shared/types/workflows/RunResultTypes.ts";
 import type { Sector } from "../../Shared/types/domain/SectorTypes.ts";
 import { getDeepSeekApiKey } from "../EnvVariable/deepSeekConfig.ts";
+import { askDeepSeek } from "./askDeepSeek.ts";
 import { buildFinalPrompt } from "./buildFinalPrompt.ts";
 import { loadPromptBody } from "./loadPromptBody.ts";
-import { DeepSeekTimeoutError, deepSeekModel, postToDeepSeek } from "./postToDeepSeek.ts";
-import { readDeepSeekSearchResponse } from "./readDeepSeekSearchResponse.ts";
+import { deepSeekModel } from "./postToDeepSeek.ts";
 
 type DeepSeekResearchInput<TAnalysisType extends string, TFields extends object> = {
   promptId: string;
@@ -33,8 +33,6 @@ type DeepSeekResearchOutcome<TAnalysisType extends string, TFields extends objec
   }
   | { ok: false; failure: RunFailure };
 
-const extraAttempts = 1;
-
 export async function callDeepSeekResearch<TAnalysisType extends string, TFields extends object>(
   { promptId, company, windowDays, analysisType, responseFormat, readAssessment }:
     DeepSeekResearchInput<TAnalysisType, TFields>,
@@ -45,24 +43,7 @@ export async function callDeepSeekResearch<TAnalysisType extends string, TFields
     const apiKey = getDeepSeekApiKey();
     const runAt = new Date().toISOString();
     const prompt = buildFinalPrompt(rawPrompt, company.name, windowDays, runAt, responseFormat);
-    let assessment: TFields;
-    // One extra attempt for a timeout or an unusable model answer (invalid JSON, no search, invalid fields).
-    for (let attempt = 0; ; attempt++) {
-      let body: string;
-      try {
-        body = await postToDeepSeek(apiKey, prompt);
-      } catch (error) {
-        if (error instanceof DeepSeekTimeoutError && attempt < extraAttempts) continue;
-        throw error;
-      }
-      try {
-        assessment = readAssessment(readDeepSeekSearchResponse(body));
-        break;
-      } catch (error) {
-        if (attempt < extraAttempts) continue;
-        throw error;
-      }
-    }
+    const assessment = await askDeepSeek(apiKey, prompt, readAssessment);
     return {
       ok: true,
       result: {

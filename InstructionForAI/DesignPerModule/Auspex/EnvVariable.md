@@ -5,11 +5,18 @@ Module: [Auspex](Auspex.md)
 
 ## Purpose and scope
 
-Reads the DeepSeek API key and run settings from the process environment: `DEEPSEEK_MODEL` (default `deepseek-flash`), `DEEPSEEK_TIMEOUT_MS` (default 120000), and `DEEPSEEK_GROUP_SIZE` (default 3). A set but invalid number throws a configuration error. For local runs, load the ignored `backend/.env.local` with Node's `--env-file` option.
+Reads the DeepSeek API key and run settings from the process environment: `DEEPSEEK_MODEL` (default `deepseek-flash`), `DEEPSEEK_TIMEOUT_MS` (default 120000), and `DEEPSEEK_GROUP_SIZE` (default 5). A set but invalid number throws a configuration error. For local runs, load the ignored `backend/.env.local` with Node's `--env-file` option.
 
 ## Inputs, outputs, and types
 
-[`getDeepSeekApiKey()`](../../../backend/Auspex/EnvVariable/deepSeekConfig.ts) takes no arguments and returns a nonblank `string` from `DEEPSEEK_API_KEY`.
+All four functions are in [`deepSeekConfig.ts`](../../../backend/Auspex/EnvVariable/deepSeekConfig.ts), take no arguments, and read the process environment.
+
+| Function | Returns | Variable and default |
+| --- | --- | --- |
+| `getDeepSeekApiKey()` | nonblank `string` | `DEEPSEEK_API_KEY`, required. |
+| `getDeepSeekModel()` | `string` | `DEEPSEEK_MODEL`, default `deepseek-flash`. |
+| `getDeepSeekTimeoutMs()` | positive whole `number` | `DEEPSEEK_TIMEOUT_MS`, default 120000. |
+| `getDeepSeekGroupSize()` | positive whole `number` | `DEEPSEEK_GROUP_SIZE`, default 5. |
 
 ## Logic and behavior
 

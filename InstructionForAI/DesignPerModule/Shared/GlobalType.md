@@ -1,6 +1,6 @@
 # GlobalType (Shared)
 
-Status: Built · Scope: candle types and `Company.yahooSymbol` Tested 2026-12-12; global analysis row types Tested 2026-12-13 · Workbook ID: SHR-01 · Folder: `backend/Shared/types/`
+Status: Built · Scope: candle types and `Company.yahooSymbol` Tested 2026-12-12; global analysis row types Tested 2026-12-13; news and call log types Tested 2026-12-16 · Workbook ID: SHR-01 · Folder: `backend/Shared/types/`
 Module: [Shared](Shared.md)
 
 The TypeScript declarations in `backend/Shared/types/` are the source of truth for type definitions.
@@ -10,7 +10,8 @@ The TypeScript declarations in `backend/Shared/types/` are the source of truth f
 | `analysis-results/` | Results and filters for individual analyses. It holds the sentiment contract and the common result and runner types. |
 | `analysis-datasets/` | The global analysis row and filters for the dataset that joins candles and sentiment. |
 | `domain/` | Company, sector, and candle contracts. |
-| `workflows/` | Shared batch success and failure contracts. |
+| `news/` | The news item contracts: raw provider output, stored record, and news call details. |
+| `workflows/` | Shared batch success and failure contracts, and the generic call log. |
 
 ## Type inventory
 
@@ -101,6 +102,76 @@ Defined in [GlobalAnalysisRowTypes.ts](../../../backend/Shared/types/analysis-da
 Which run applies to a candle is defined in [Communication](../Librarium/Communication.md#global-analysis-rows). The three sentiment fields correspond to the 1-, 3-, and 14-day windows by duration.
 
 `GlobalAnalysisRowFilters` is the query contract used by The Emperor and Librarium to read global analysis rows. All fields are optional: `companyId` (`string`), `sector` (`Sector`), `from` (inclusive) and `to` (exclusive) UTC timestamps on `startAt`, `latest` (`boolean`, keeps only the newest candle per company), and `limit` (positive whole `number`). `from` must be earlier than `to` when both are given. The API requires `from` and `to` unless `latest` is true.
+
+### News types
+
+Defined in [NewsTypes.ts](../../../backend/Shared/types/news/NewsTypes.ts) and owned by Shared. Auspex produces `RawNewsItem` values, validates them and adds their full text, The Emperor passes them on, and Librarium stores them. See [Auspex Global functions](../Auspex/GlobalFunctions.md#run-a-news-batch).
+
+`NEWS_FETCH_STATUSES` is the single list of outcomes when fetching the full text of an item: `direct` (plain HTTP request), `deepseek_fetch` (provider fetch fallback), `paywall`, `blocked`, `not_found` (HTTP 404, often an invented URL), and `error`. `NewsFetchStatus` is derived from it.
+
+`NEWS_PUBLISHED_PRECISIONS` is the list `minute`, `day`, and `NewsPublishedPrecision` is derived from it.
+
+`RawNewsItem` is one item read from the provider answer, with its publication time already converted to UTC. All fields are required.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `title` | `string` | Headline. |
+| `url` | `string` | URL as given, not yet normalised. |
+| `publishedAt` | `string` | UTC publication timestamp, `YYYY-MM-DDTHH:mm:ss.sssZ`. |
+| `publishedPrecision` | `NewsPublishedPrecision` | `minute` when the source gave a time and zone. `day` when it gave only a date, stored at 12:00 UTC. |
+| `source` | `string` | Name of the outlet or author. |
+| `sourceType` | `SourceType` | Kind of source, from the [source type list](ValueList.md#call-types-and-source-types). |
+| `summaryEn` | `string` | Summary in English. |
+| `language` | `string` | Original language, ISO 639-1 code such as `fr`. |
+| `companyIds` | `string[]` | IDs of the companies the item mentions. |
+| `sector` | `Sector` | The single sector the item is filed under. |
+
+`StoredNews` is `RawNewsItem` after validation and storage. It keeps every field above and adds the following.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | `number` | Assigned by storage. |
+| `normalizedUrl` | `string` | URL without `utm_*` parameters and `#fragment`. Unique in storage: a second item with the same value is ignored. |
+| `queriedCompanyId` | `string \| null` | Company the call was made for. `null` when the call targeted a sector. It differs from `companyIds`, which lists the companies the article mentions. |
+| `fullText` | `string \| null` | Full article text. `null` when it could not be fetched. The summary and URL are always stored. |
+| `fetchStatus` | `NewsFetchStatus` | How `fullText` was obtained, or why it is missing. |
+| `fetchError` | `string \| null` | Error message when the fetch failed. |
+| `collectedAt` | `string` | UTC collection timestamp, `YYYY-MM-DDTHH:mm:ss.sssZ`. |
+
+`CleanNewsItem` is a `RawNewsItem` that passed validation, plus `normalizedUrl`. `NewNews` is `StoredNews` without `id`: an item ready to store.
+
+`NewsCollection` is the outcome for one company, passed from Auspex to The Emperor. All fields are required.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `companyId` | `string` | Queried company. |
+| `sector` | `Sector` | Sector whose prompt was used. |
+| `ok` | `boolean` | Whether the collection succeeded. |
+| `errorMessage` | `string \| null` | Reason of a failure. |
+| `items` | `NewNews[]` | Items ready to store. Empty on failure. |
+| `details` | `NewsCallDetails` | Counters. `insertedCount` is 0 until The Emperor has saved the items. |
+| `flaggedTexts` | `{ url: string; overlap: number }[]` | The doubtful texts, for The Emperor to print. Not stored. |
+| `runAt` | `string` | UTC time of the provider call. |
+
+`NewsCallDetails` holds the counters of one news call, stored in the `details` of its [call log](#call-log-types) entry: `dateFrom` and `dateTo` (`string`), and the whole numbers `receivedCount`, `rejectedTypeCount`, `rejectedDateCount`, `rejectedUrlCount`, `duplicateCount`, `insertedCount`, `fullTextMissingCount` (rejected texts included), `dateMismatchCount` (items whose page date differs from DeepSeek's by more than one day, including those then dropped), and `textFlaggedCount` (kept texts that share little with their summary).
+
+### Call log types
+
+Defined in [CallLogTypes.ts](../../../backend/Shared/types/workflows/CallLogTypes.ts) and owned by Shared. One entry records one external call of any type, so the same log serves sentiment, news, and later calls. `CallType` comes from [`CALL_TYPES`](ValueList.md#call-types-and-source-types). The existing `analysisType` of sentiment results and prompts is unchanged: `"sentiment"` is a member of `CallType`.
+
+`NewCallLog` is an entry before storage. `CallLog` adds the `id` that storage assigns.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `runAt` | `string` | UTC timestamp of the call, `YYYY-MM-DDTHH:mm:ss.sssZ`. |
+| `callType` | `CallType` | Kind of call. |
+| `companyId` | `string \| null` | Company the call targeted. |
+| `sector` | `Sector \| null` | Sector the call targeted. At least one of `companyId` and `sector` is set. |
+| `ok` | `boolean` | Whether the call succeeded. |
+| `errorMessage` | `string \| null` | Error message when it failed. |
+| `details` | `Record<string, number \| string>` | Counters and values specific to the call type, such as `NewsCallDetails`. |
+
+The declarations and lists take no runtime input and return nothing. They are checked by the strict TypeScript check (`npm run typecheck`).
 
 ### Sector types
 

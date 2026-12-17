@@ -6,7 +6,7 @@ Status: Tested · Language: TypeScript · Database: SQLite · Root folder: `back
 
 Stores the results of Auspex and Adeptus Financiorum and makes them available for retrieval. Only The Emperor calls it.
 
-The local database stores sentiment results, market candles, and global analysis rows. In schema version 6, `global_analysis_rows` holds one row per 1h candle with its daily volume, sentiment scores, and sector.
+The local database stores sentiment results, market candles, global analysis rows, news items with their company links, and a log of external calls. In schema version 9, `global_analysis_rows` holds one row per 1h candle with its daily volume, sentiment scores, and sector.
 
 ## Components
 
@@ -26,8 +26,8 @@ The local database stores sentiment results, market candles, and global analysis
 
 ## Dependencies
 
-- Uses: GlobalType from Shared, including the `SENTIMENTS` list, the `CANDLE_INTERVALS` list, and the `SECTORS` list from Value List. The lists are read at runtime to check values.
-- External: SQLite through Node's built-in `node:sqlite`. The project requires Node.js 22.18 or later, as stated in the root README. The sentiment storage workflow was first verified on Node 22.17.1, before the latest changes.
+- Uses: GlobalType from Shared, including the `SENTIMENTS`, `CANDLE_INTERVALS`, `NEWS_FETCH_STATUSES`, and `NEWS_PUBLISHED_PRECISIONS` lists, and the `SECTORS`, `CALL_TYPES`, and `SOURCE_TYPES` lists from Value List. The lists are read at runtime to check values.
+- External: SQLite through Node's built-in `node:sqlite`. The project requires Node.js 24 or later, as stated in the root README. The sentiment storage workflow was first verified on Node 22.17.1, before the latest changes.
 
 ## Open decisions
 

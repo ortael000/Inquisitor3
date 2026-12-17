@@ -5,10 +5,10 @@ Use this guide to draft, write, or revise a sector prompt for `analysisType: sen
 ## Before writing
 
 - Read the [Shared Value List](../Shared/ValueList.md) and its linked company list. Identify the sector's business models, listings, and material geographic exposures.
-- Use the [Nasdaq AI sentiment prompt](../../../backend/Auspex/Prompts/nasdaq-ai.sentiment.md) as the reference for structure. Use the [market-source registry](../../Architecture&CodePractices/Market-Trend-and-Sentiment-Data-Sources.md) to find sources suited to the sector.
+- Use the [Nasdaq AI sentiment prompt](../../../backend/Auspex/Prompts/SentimentAnalysis/nasdaq-ai.sentiment.md) as the reference for structure. Use the [market-source registry](../../Architecture&CodePractices/Market-Trend-and-Sentiment-Data-Sources.md) to find sources suited to the sector.
 - Check the [sentiment caller](../../../backend/Auspex/CallFunctions/callDeepSeekSentiment.ts) for the response format and validation rules, and the [shared result type](../Shared/GlobalType.md#analysis-result-types) for the application contract.
 
-Save each runtime prompt as `backend/Auspex/Prompts/<sector>.sentiment.md`. Start with `sector` and `analysisType: sentiment` in YAML front matter, then the title and the five sections below. The caller supplies the target company, exact UTC bounds, and JSON response instructions at runtime. Refer to those inputs in the prompt body.
+Save each runtime prompt as `backend/Auspex/Prompts/SentimentAnalysis/<sector>.sentiment.md`. Start with `sector` and `analysisType: sentiment` in YAML front matter, then the title and the five sections below. The caller supplies the target company, exact UTC bounds, and JSON response instructions at runtime. Refer to those inputs in the prompt body.
 
 ## 1. Objective and scope
 

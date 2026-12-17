@@ -1,11 +1,11 @@
 # Value List (Shared)
 
-Status: Built · Scope: Hardware and defense listings tested 2026-12-12; exchange time zones Tested 2026-12-13 · Workbook ID: SHR-02 · Folder: `backend/Shared/ValueList/`
+Status: Built · Scope: Hardware and defense listings tested 2026-12-12; exchange time zones Tested 2026-12-13; call and source type lists Built 2026-12-16 · Workbook ID: SHR-02 · Folder: `backend/Shared/ValueList/`
 Module: [Shared](Shared.md)
 
 ## Purpose and scope
 
-Owns the company and sector lists and the default search windows for sentiment research.
+Owns the company and sector lists, the default search windows for sentiment research, and the call type and source type lists.
 
 ## Inputs, outputs, and types
 
@@ -16,6 +16,8 @@ The files take no runtime input and export constant data. Each company has a per
 | [`backend/Shared/ValueList/Companies.ts`](../../../backend/Shared/ValueList/Companies.ts) | `COMPANIES` | `ReadonlyArray<Company>` ([type inventory](GlobalType.md#company)). |
 | Same file | `isCompanyInSector` | Takes a required `Company` and `Sector` and returns a `boolean` for sentiment eligibility. |
 | [`backend/Shared/ValueList/Sectors.ts`](../../../backend/Shared/ValueList/Sectors.ts) | `SECTORS` | Read-only array of lowercase, hyphenated sector identifiers (`as const`). GlobalType derives `Sector` from this single source of sector values. |
+| [`backend/Shared/ValueList/CallTypes.ts`](../../../backend/Shared/ValueList/CallTypes.ts) | `CALL_TYPES`, `CallType` | Read-only list `["sentiment", "news"]` and the type derived from it. Add a value for each new kind of call. |
+| [`backend/Shared/ValueList/SourceTypes.ts`](../../../backend/Shared/ValueList/SourceTypes.ts) | `SOURCE_TYPES`, `SourceType` | Read-only list of the 15 source kinds defined [below](#call-types-and-source-types). |
 | [`backend/Shared/ValueList/SentimentWindows.ts`](../../../backend/Shared/ValueList/SentimentWindows.ts) | `SENTIMENT_WINDOWS_DAYS` | Read-only tuple `[1, 3, 14]` in days. |
 | [`backend/Shared/ValueList/ExchangeTimeZones.ts`](../../../backend/Shared/ValueList/ExchangeTimeZones.ts) | `EXCHANGE_TIME_ZONES` | `Readonly<Record<string, string>>` from each exchange code used in `COMPANIES` to its IANA time zone (see below). |
 
@@ -80,11 +82,35 @@ The sector has 13 U.S. and seven European issuers. Each company has one canonica
 
 Every company has `yahooSymbol`, the symbol Yahoo Finance uses. U.S. listings (`XNAS`, `XNYS`) use the ticker unchanged. The European suffixes in use are `XETR` `.DE`, `XPAR` `.PA`, `XMIL` `.MI`, `XAMS` `.AS`, `XLON` `.L`, `XSTO` `.ST`, and `XOSL` `.OL`. BAE's exchange ticker `BA.` maps to `BA.L`, and Saab's `SAAB B` maps to `SAAB-B.ST`. The 2026-12-12 live candle update covered the original 44 listings. [Yahoo BAE quote](https://de.finance.yahoo.com/quote/BA.L/) · [Yahoo Saab quote](https://finance.yahoo.com/quote/SAAB-B.ST/)
 
+### Call types and source types
+
+`CALL_TYPES` lists the kinds of external call recorded in the [call log](GlobalType.md#call-log-types): `sentiment` and `news`. A new kind of call, such as one that searches a single social network, adds one value.
+
+`SOURCE_TYPES` classifies where a piece of information comes from, whatever the channel, so results can later be compared by source type to find the most useful or predictive ones. The platform (X, YouTube, and so on) is not stored: only the kind of source is. Each prompt's source table carries a "type" column using these values.
+
+| Value | Meaning | Examples |
+| --- | --- | --- |
+| `company` | Official communication by the company itself. | Press release or newsroom post on its own site. |
+| `filing` | Mandatory filing or disclosure to a market authority. | SEC 8-K, 10-K, 10-Q; European regulatory announcements. |
+| `earnings_call` | Earnings call, transcript, or investor presentation. | Quarterly results call. |
+| `regulator` | Public authority other than a market filing. | Government, antitrust, export-control, or defense-ministry notice. |
+| `press` | General or financial news outlet. | Reuters, Bloomberg, Financial Times. |
+| `trade_press` | Specialist outlet for one industry. | Defense News, AutoNews, SemiAnalysis-style trade sites. |
+| `newswire` | Press release distribution service. | Business Wire, PR Newswire, GlobeNewswire. |
+| `research` | Academic, institutional, or independent study. | Research paper, think-tank report. |
+| `analyst` | Broker or rating-agency view. | Analyst note, price-target change, credit rating. |
+| `social_post` | Post on a social network. | X, Instagram, LinkedIn, Reddit post by anyone. |
+| `video` | Video or audio content. | YouTube video, podcast. |
+| `blog` | Independent blog or newsletter. | Substack, personal or company-unaffiliated blog. |
+| `forum` | Discussion board or community thread. | Stocktwits, specialist forums. |
+| `peer` | Another company's statement about the target company. | A supplier or customer's announcement. |
+| `other` | Anything that fits none of the above. | Use sparingly. |
+
 ## Dependencies
 
 - Uses: GlobalType (SHR-01).
 - Used by: GlobalType (SHR-01), which derives the `Sector` type from the sector list.
-- Read by: Auspex Global functions (AUS-02) selects companies by sector and reads the default sentiment windows. Scripts (EMP-02) supply companies to Adeptus Financiorum, and MainApp (EMP-01) serves the lists to Imperial Light. Auspex Call functions (AUS-01) and Librarium Communication (LIB-03) use the sector identifiers for validation.
+- Read by: Auspex Global functions (AUS-02) selects companies by sector and reads the default sentiment windows. Scripts (EMP-02) supply companies to Adeptus Financiorum, and MainApp (EMP-01) serves the lists to Imperial Light. Auspex Call functions (AUS-01) and Librarium Communication (LIB-03) use the sector identifiers for validation. `CALL_TYPES` and `SOURCE_TYPES` are read by TableBuilder (LIB-02), for its table rules, and by Auspex (`callDeepSeekNews`, `readNewsItems`).
 
 ## Verification
 

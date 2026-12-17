@@ -1,20 +1,20 @@
 # Communication (Librarium)
 
-Status: Tested · Scope: sentiment results and market candles (design validated and build authorized by the owner 2026-12-12); global analysis rows Tested 2026-12-13 · Workbook ID: LIB-03 · Folder: `backend/Librarium/Communication/`
+Status: Tested · Scope: sentiment results and market candles (design validated and build authorized by the owner 2026-12-12); global analysis rows Tested 2026-12-13; news items and call log Tested 2026-12-16 · Workbook ID: LIB-03 · Folder: `backend/Librarium/Communication/`
 Module: [Librarium](Librarium.md)
 
 ## Purpose and scope
 
 Functions to write records and read them back with filters, such as company, date range, or prompt. They accept and return GlobalType types, never raw database rows.
 
-Each table has one file in `Communication/` for its reads and writes. [`SentimentResults.ts`](../../../backend/Librarium/Communication/SentimentResults.ts) owns the operations for `sentiment_results`. [`MarketCandles.ts`](../../../backend/Librarium/Communication/MarketCandles.ts) owns those for `market_candles`. [`GlobalAnalysisRows.ts`](../../../backend/Librarium/Communication/GlobalAnalysisRows.ts) owns those for `global_analysis_rows`, and [`refreshGlobalAnalysisRows.ts`](../../../backend/Librarium/Communication/refreshGlobalAnalysisRows.ts) runs the whole refresh.
+Each table has one file in `Communication/` for its reads and writes. [`SentimentResults.ts`](../../../backend/Librarium/Communication/SentimentResults.ts) owns the operations for `sentiment_results`. [`MarketCandles.ts`](../../../backend/Librarium/Communication/MarketCandles.ts) owns those for `market_candles`. [`GlobalAnalysisRows.ts`](../../../backend/Librarium/Communication/GlobalAnalysisRows.ts) owns those for `global_analysis_rows`, and [`refreshGlobalAnalysisRows.ts`](../../../backend/Librarium/Communication/refreshGlobalAnalysisRows.ts) runs the whole refresh. [`NewsItems.ts`](../../../backend/Librarium/Communication/NewsItems.ts) writes `news_items` and `news_item_companies`, and [`CallLog.ts`](../../../backend/Librarium/Communication/CallLog.ts) writes `call_log`. `insertCallLog(database, log)` adds an entry on an open connection, so a caller can include it in its own transaction. [`BackupLibrarium.ts`](../../../backend/Librarium/Communication/BackupLibrarium.ts) writes the dated backup copy.
 
 ## Inputs, outputs, and types
 
 - `saveSentimentResult(databasePath: string, result: SentimentResult): void` takes one complete assessment.
 - `saveSentimentResults(databasePath: string, results: readonly SentimentResult[]): void` takes a batch of complete assessments. An empty batch returns immediately.
 - `findSentimentResults(databasePath: string, filters: SentimentResultFilters): SentimentResult[]` accepts optional start (`from`), end (`to`), `latest`, and `limit` filters, and the other optional filters defined in [Shared](../Shared/GlobalType.md#analysis-result-types).
-- `backupLibrarium(databasePath: string, backupDir: string): string` writes a consistent copy named `librarium-YYYY-MM-DD.sqlite` (UTC date) with `VACUUM INTO` and returns its path. It throws if that day's file already exists. `npm run backup` calls it for the default database.
+- `backupLibrarium(databasePath: string, backupDir: string, now?: Date): string` writes a consistent copy named `librarium-YYYY-MM-DD.sqlite` (UTC date) with `VACUUM INTO` and returns its path. It throws if that day's file already exists. `npm run backup` calls it for the default database.
 
 ## Logic and behavior
 
@@ -62,6 +62,15 @@ That tail covers three things without another check. Candles re-fetched by the m
 
 `refreshGlobalAnalysisRows` then, for each company in the gap map, reads the candles from `from` (`findCandles`), the daily candles from the trading date of `from`, and for each duration (1, 3, and 14 days) the runs from `from` plus the latest run before `from` (`findSentimentResults` with `to: from` and `limit: 1`), so the first recomputed candle does not lose its sentiment. It builds the rows, saves them in one transaction per company, and returns the total. A failure throws with the company ID. The rows already saved stay valid and the next run retries the failed company, because its newest stored time did not move.
 
+### News items and call log
+
+- `saveNewsCollection(databasePath: string, items: readonly NewNews[], log: NewCallLog): { insertedCount: number; duplicateCount: number }` writes one company's items, their company links, and its call log row in one transaction. An article whose `normalizedUrl` is already stored is not stored again and keeps its first content, but its missing company links are added. `duplicateCount` counts those articles. The logged `details` receive `insertedCount`, and those articles are added to their `duplicateCount`. Any failure rolls back everything.
+- `readNewsTexts(databasePath: string): NewsText[]` returns `id`, `queriedCompanyId`, `source`, `url`, `title`, `summaryEn`, `language`, and `fullText` of the items that have a full text. It opens the file read-only.
+- `updateNewsTexts(databasePath: string, updates: readonly NewsTextUpdate[]): void` writes all corrections in one transaction: a new `fullText` alone, or `fullText` `null` with `fetchStatus` `error` and its `fetchError`.
+- `saveCallLog(databasePath: string, log: NewCallLog): number` adds one row on its own, with `details` stored as JSON text, and returns its id.
+
+`publishedAt` is a UTC timestamp and `publishedPrecision` is stored with it (schema version 9). The types are in [Shared](../Shared/GlobalType.md#news-types). There is no read function for these tables yet.
+
 ## Dependencies
 
 - Reads and writes: The Database (LIB-01).
@@ -78,6 +87,8 @@ On 2026-12-08, a round-trip check on the default database verified all result fi
 Verify rationale, prompt ID, and model round-tripping, the prompt ID filter, persistence after reopening, distinct 1-, 3-, and 14-day results, inclusive start and exclusive end filters, and both duplicate-write cases. Verify that a missing or invalid start or end, or a start not earlier than the end, is rejected, and that a range wider than the stored data returns the stored results. Verify that a stored row with an unknown sector or another invalid field stops the read with a message naming the row.
 
 The candle checks run in [`MarketCandles.test.ts`](../../../backend/Librarium/Communication/MarketCandles.test.ts) and passed on 2026-12-12. For candles, verify readback, empty input, overwrite of an existing key, an identical repeat, rollback of a batch with one invalid candle, and `findLastCandleTimes` with several companies, both intervals, and an empty table.
+
+The news checks run in [`NewsItems.test.ts`](../../../backend/Librarium/Communication/NewsItems.test.ts) and [`CallLog.test.ts`](../../../backend/Librarium/Communication/CallLog.test.ts) and passed on 2026-12-16: an article stored once, missing company links added, a new log row on each rerun, items, links, and log rolled back together, one row per logged call, and rejection of a log with neither company nor sector.
 
 The global analysis row checks run in [`GlobalAnalysisRows.test.ts`](../../../backend/Librarium/Communication/GlobalAnalysisRows.test.ts) and [`refreshGlobalAnalysisRows.test.ts`](../../../backend/Librarium/Communication/refreshGlobalAnalysisRows.test.ts) and passed on 2026-12-13. They cover, on a small temporary database:
 - a candle before the first run keeps `null`;

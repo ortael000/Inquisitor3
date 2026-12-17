@@ -4,7 +4,7 @@ Status: In design · Language: TypeScript · Root folder: `backend/Shared/`
 
 ## Purpose
 
-Holds what every module shares: the global types, the sentiment ratings (`SENTIMENTS`), the company list, the sector list, the global analysis row type, the exchange time zones, and the pure helpers in `Helpers/`. Shared is a library, not a workflow module. It has no functions for other modules to call, and every module, including Imperial Light, may import it.
+Holds what every module shares: the global types, the sentiment ratings (`SENTIMENTS`), the company list, the sector list, the global analysis row type, the exchange time zones, the call type and source type lists, the news and call log types, and the pure helpers in `Helpers/`. Shared is a library, not a workflow module. It has no functions for other modules to call, and every module, including Imperial Light, may import it.
 
 ## Components
 
@@ -14,7 +14,7 @@ Holds what every module shares: the global types, the sentiment ratings (`SENTIM
 |---|---|---|---|---|
 | GlobalType | [GlobalType.md](GlobalType.md) | `types/` | Types shared by several modules, such as the company, the sector, the stored research results, the price candles, and the global analysis row. Librarium's tables follow these types. | SHR-01 |
 | Helpers | [Helpers.md](Helpers.md) | `Helpers/` | Pure helpers used by several modules: the value checks `isRecord`, `isUtcTimestamp`, and `isPositiveWholeNumber`, and the date helper `tradingDate`. | SHR-03 |
-| Value List | [ValueList.md](ValueList.md) | `ValueList/` | The canonical company list, sentiment sector eligibility, the sector list, default sentiment search windows, and the time zone of each exchange. | SHR-02 |
+| Value List | [ValueList.md](ValueList.md) | `ValueList/` | The canonical company list, sentiment sector eligibility, the sector list, default sentiment search windows, the call types and source types, and the time zone of each exchange. | SHR-02 |
 
 ## Rules
 

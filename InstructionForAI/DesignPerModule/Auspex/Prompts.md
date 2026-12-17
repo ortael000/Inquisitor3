@@ -9,7 +9,7 @@ The prompt texts used by the call functions. Each prompt targets one industry se
 
 ## Inputs, outputs, and types
 
-- **Storage:** one Markdown file per prompt in `backend/Auspex/Prompts/`, named `<sector>.<analysisType>.md`, for example `nasdaq-it.sentiment.md`. A short header gives the sector and analysis type, followed by the prompt text in plain prose.
+- **Storage:** one Markdown file per prompt in `backend/Auspex/Prompts/`, named `<sector>.<analysisType>.md`, for example `nasdaq-it.sentiment.md`. Subfolders by analysis type: `SentimentAnalysis/` holds `sentiment` prompts and `NewsCollection/` holds `news` prompts. A short header gives the sector and analysis type, followed by the prompt text in plain prose.
 - **Sector:** the owner defines sectors at a granular level and may include where the companies are quoted, for example a sector for large IT companies listed on Nasdaq. There is no separate geographic scope. Auspex uses only the `Sector` type from [GlobalType](../Shared/GlobalType.md). The sector values live in the sector list in [Value List](../Shared/ValueList.md) (SHR-02).
 - **Identifier:** `<sector>.<analysisType>`, the filename without its extension. The global function and call functions receive this identifier.
 - **Header:** front matter with `sector` and `analysisType`, followed by the prompt text, for example:
@@ -31,12 +31,17 @@ Use the guide for the requested analysis type before drafting or revising its pr
 | Analysis type | Guide |
 | --- | --- |
 | `sentiment` | [SentimentPromptWriting.md](SentimentPromptWriting.md) |
+| `news` | [NewsPromptWriting.md](NewsPromptWriting.md) |
 
 The Auspex worksheet in [InquisitorPlan.xlsx](../../../InquisitorPlan.xlsx) records individual prompts and their statuses.
 
-The [Semiconductors & Hardware Technology prompt](../../../backend/Auspex/Prompts/semiconductors-hardware.sentiment.md) covers chip design, memory, foundries, chipmaking equipment, servers, and networking hardware.
+The [Semiconductors & Hardware Technology prompt](../../../backend/Auspex/Prompts/SentimentAnalysis/semiconductors-hardware.sentiment.md) covers chip design, memory, foundries, chipmaking equipment, servers, and networking hardware.
 
-The [Military Weapons & Defense Manufacturing prompt](../../../backend/Auspex/Prompts/defense-weapons-us-europe.sentiment.md) covers military systems, equipment, and component suppliers. It evaluates funding, procurement, contract execution, deliveries, costs, and export decisions through their effect on the target company's financial outlook.
+The [Military Weapons & Defense Manufacturing prompt](../../../backend/Auspex/Prompts/SentimentAnalysis/defense-weapons-us-europe.sentiment.md) covers military systems, equipment, and component suppliers. It evaluates funding, procurement, contract execution, deliveries, costs, and export decisions through their effect on the target company's financial outlook.
+
+## News collection prompts
+
+Each sector also has a `NewsCollection/<sector>.news.md` prompt (`analysisType: news`) that asks the model to list the news and publications about one company in the search window. It does not rate them. The five prompts keep the sources and priority order of the sentiment prompts and add a `Type` column with `SOURCE_TYPES` values. The response format is appended by the caller at runtime and documented in [NewsPromptWriting.md](NewsPromptWriting.md#runtime-response-format). `loadPromptBody` serves these prompts without change, and `buildNewsPrompt` adds the inclusive date window. The [news call](CallFunctions.md#news-call) builds the format and validates the items. On 2026-12-16 one live run used the Nasdaq IT prompt. The other four are untested against DeepSeek.
 
 ## Logic and behavior
 

@@ -5,7 +5,10 @@ import { DatabaseSync } from "node:sqlite";
 import { SENTIMENTS } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
 import { SENTIMENT_SCORES } from "../../Shared/types/analysis-datasets/GlobalAnalysisRowTypes.ts";
 import { CANDLE_INTERVALS } from "../../Shared/types/domain/CandleTypes.ts";
+import { NEWS_FETCH_STATUSES, NEWS_PUBLISHED_PRECISIONS } from "../../Shared/types/news/NewsTypes.ts";
+import { CALL_TYPES } from "../../Shared/ValueList/CallTypes.ts";
 import { SECTORS } from "../../Shared/ValueList/Sectors.ts";
+import { SOURCE_TYPES } from "../../Shared/ValueList/SourceTypes.ts";
 
 // The shared lists hold fixed lowercase words, so quoting them directly is safe.
 const quoteList = (values: readonly string[]): string => values.map(value => `'${value}'`).join(", ");
@@ -50,6 +53,52 @@ const createGlobalAnalysisTable = `
   ) STRICT, WITHOUT ROWID;
 `;
 
+// Version 9 added the precision of the publication time. The default describes the rows that had only a date.
+const publishedPrecisionColumn =
+  `publishedPrecision TEXT NOT NULL DEFAULT 'day' CHECK (publishedPrecision IN (${quoteList(NEWS_PUBLISHED_PRECISIONS)}))`;
+
+// Version 8 adds the news items, their company links, and the log of external calls.
+const createNewsTables = `
+  CREATE TABLE news_items (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+    url TEXT NOT NULL,
+    normalizedUrl TEXT NOT NULL UNIQUE,
+    publishedAt TEXT NOT NULL,
+    source TEXT NOT NULL CHECK (length(trim(source)) > 0),
+    sourceType TEXT NOT NULL CHECK (sourceType IN (${quoteList(SOURCE_TYPES)})),
+    summaryEn TEXT NOT NULL CHECK (length(trim(summaryEn)) > 0),
+    language TEXT NOT NULL,
+    sector TEXT NOT NULL CHECK (sector IN (${quoteList(SECTORS)})),
+    queriedCompanyId TEXT,
+    fullText TEXT,
+    fetchStatus TEXT NOT NULL CHECK (fetchStatus IN (${quoteList(NEWS_FETCH_STATUSES)})),
+    fetchError TEXT,
+    collectedAt TEXT NOT NULL,
+    ${publishedPrecisionColumn}
+  ) STRICT;
+  CREATE TABLE news_item_companies (
+    newsId INTEGER NOT NULL REFERENCES news_items (id),
+    companyId TEXT NOT NULL,
+    PRIMARY KEY (newsId, companyId)
+  ) STRICT, WITHOUT ROWID;
+  CREATE TABLE call_log (
+    id INTEGER PRIMARY KEY,
+    runAt TEXT NOT NULL,
+    callType TEXT NOT NULL CHECK (callType IN (${quoteList(CALL_TYPES)})),
+    companyId TEXT,
+    sector TEXT CHECK (sector IN (${quoteList(SECTORS)})),
+    ok INTEGER NOT NULL CHECK (ok IN (0, 1)),
+    errorMessage TEXT,
+    details TEXT NOT NULL CHECK (json_valid(details) AND json_type(details) = 'object'),
+    CHECK (companyId IS NOT NULL OR sector IS NOT NULL)
+  ) STRICT;
+  CREATE INDEX call_log_callType_runAt ON call_log (callType, runAt);
+`;
+
+const supportedVersions: readonly unknown[] = [0, 2, 3, 4, 5, 6, 7, 8, 9];
+const currentVersion = 9;
+
 export function initializeLibrarium(databasePath: string): void {
   mkdirSync(dirname(databasePath), { recursive: true });
   const database = new DatabaseSync(databasePath);
@@ -60,7 +109,7 @@ export function initializeLibrarium(databasePath: string): void {
     database.exec("PRAGMA journal_mode = WAL");
     database.exec("BEGIN IMMEDIATE");
     const version = database.prepare("PRAGMA user_version").get()?.user_version;
-    if (version !== 0 && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6 && version !== 7) {
+    if (!supportedVersions.includes(version)) {
       throw new Error(`Unsupported Librarium schema version: ${version}`);
     }
     // Apply the schema changes inside one transaction so stored data is kept.
@@ -95,11 +144,18 @@ export function initializeLibrarium(databasePath: string): void {
     }
     if (version === 5 || version === 6) {
       database.exec(`ALTER TABLE global_analysis_rows ADD COLUMN ${sentiment1dColumn}`);
-    } else if (version !== 7) {
+    } else if (version === 0 || version === 2 || version === 3 || version === 4) {
       database.exec(createGlobalAnalysisTable);
     }
-    if (version !== 7) {
-      database.exec("PRAGMA user_version = 7");
+    if (version === 8) {
+      // Version 9 turns the stored publication dates into UTC timestamps at noon.
+      database.exec(`ALTER TABLE news_items ADD COLUMN ${publishedPrecisionColumn}`);
+      database.exec("UPDATE news_items SET publishedAt = publishedAt || 'T12:00:00.000Z' WHERE length(publishedAt) = 10");
+    } else if (version !== currentVersion) {
+      database.exec(createNewsTables);
+    }
+    if (version !== currentVersion) {
+      database.exec(`PRAGMA user_version = ${currentVersion}`);
     }
     database.exec("COMMIT");
   } finally {

@@ -5,22 +5,30 @@ import type { Sector } from "../../Shared/types/domain/SectorTypes.ts";
 import { isCompanyInSector } from "../../Shared/ValueList/Companies.ts";
 import { SECTORS } from "../../Shared/ValueList/Sectors.ts";
 
+const PROMPT_FOLDERS: ReadonlyMap<string, string> = new Map([
+  ["sentiment", "SentimentAnalysis"],
+  ["news", "NewsCollection"],
+]);
+
 export async function loadPromptBody(
   promptId: string,
   company: Company,
   expectedAnalysisType: string,
 ): Promise<{ body: string; sector: Sector }> {
+  const folder = PROMPT_FOLDERS.get(expectedAnalysisType);
+  if (!folder) throw new Error(`Unknown analysis type: ${expectedAnalysisType}.`);
+
   // Constrain both filename segments before resolving the prompt path.
   const [promptSector, promptType, ...extra] = promptId.split(".");
   const sector = SECTORS.find(value => value === promptSector);
-  if (!sector || promptType !== expectedAnalysisType || !/^[a-z][a-z0-9-]*$/.test(expectedAnalysisType) || extra.length > 0) {
+  if (!sector || promptType !== expectedAnalysisType || extra.length > 0) {
     throw new Error(`Unknown ${expectedAnalysisType} prompt identifier: ${promptId}.`);
   }
   if (!isCompanyInSector(company, sector)) throw new Error("The company sector does not match the prompt.");
 
   let template: string;
   try {
-    template = await readFile(new URL(`../Prompts/${promptId}.md`, import.meta.url), "utf8");
+    template = await readFile(new URL(`../Prompts/${folder}/${promptId}.md`, import.meta.url), "utf8");
   } catch {
     throw new Error(`The prompt ${promptId} could not be read.`);
   }

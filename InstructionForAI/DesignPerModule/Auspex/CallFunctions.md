@@ -9,7 +9,7 @@ Each analysis call takes one prompt, one company, and one time window and return
 
 ## Inputs, outputs, and types
 
-- [`callDeepSeekSentiment`](../../../backend/Auspex/CallFunctions/callDeepSeekSentiment.ts) takes `promptId: string`, one [`Company`](../Shared/GlobalType.md#company), and `windowDays: number`, a positive whole number. `promptId` has the form `<sector>.sentiment`, where `<sector>` is a value of `SECTORS` ([Value List](../Shared/ValueList.md)). Any [prompt](Prompts.md) file in `backend/Auspex/Prompts/` that follows this naming works without a code change.
+- [`callDeepSeekSentiment`](../../../backend/Auspex/CallFunctions/callDeepSeekSentiment.ts) takes `promptId: string`, one [`Company`](../Shared/GlobalType.md#company), and `windowDays: number`, a positive whole number. `promptId` has the form `<sector>.sentiment`, where `<sector>` is a value of `SECTORS` ([Value List](../Shared/ValueList.md)). Any [prompt](Prompts.md) file in `backend/Auspex/Prompts/SentimentAnalysis/` that follows this naming works without a code change.
 - Returns `Promise<SentimentCallOutcome>`. The outcome is `{ ok: true; result: SentimentResult }` or `{ ok: false; failure: RunFailure }`. Both shared result types are defined in [GlobalType](../Shared/GlobalType.md).
 
 ## Logic and behavior
@@ -17,6 +17,12 @@ Each analysis call takes one prompt, one company, and one time window and return
 1. Supply `sentiment` as the expected analysis type and ask for JSON with `sentiment`, `sourceCount`, and `rationale`. Ask for the date and year of each key development in the rationale.
 2. Pass `readSentimentAssessment` to validate the extracted JSON. It requires an allowed rating, a nonnegative whole-number source count, and a nonblank rationale. The model counts distinct original sources that materially informed the rating. Zero qualifying sources requires a neutral rating.
 3. Return the outcome from [`callDeepSeekResearch`](Helpers.md#run-one-deepseek-research-call), which owns the provider workflow, adds metadata, and reports a company-specific reason on failure.
+
+## News call
+
+[`callDeepSeekNews`](../../../backend/Auspex/CallFunctions/callDeepSeekNews.ts) takes `promptId: string` (`<sector>.news`), one [`Company`](../Shared/GlobalType.md#company), `dateFrom: string`, and `dateTo: string` (`YYYY-MM-DD`, both included). It returns `{ ok: true; items: RawNewsItem[]; rejectedTypeCount: number; runAt: string }` or `{ ok: false; failure: RunFailure }`.
+
+It loads the [prompt](Prompts.md), appends the [response format](NewsPromptWriting.md#runtime-response-format), asks DeepSeek through [`askDeepSeek`](Helpers.md#news-helpers), and adds the queried company to the `companyIds` of every item. The format asks for a publication time with its zone, or the date alone, and `readNewsItems` converts it to UTC. Status: Tested 2026-12-16 with fake answers and one live run.
 
 ## Dependencies
 

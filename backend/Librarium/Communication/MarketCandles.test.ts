@@ -18,6 +18,11 @@ const candle: Candle = {
   open: 10, high: 12, low: 9, close: 11, volume: 100,
 };
 
+// Removes what versions 8 and 9 added, to build an older file.
+function dropNewsTables(path: string): void {
+  for (const table of ["news_item_companies","news_items","call_log"]) query(path, `DROP TABLE ${table}`);
+}
+
 function newDatabase(name: string): string {
   const path = join(folder, name);
   initializeLibrarium(path);
@@ -75,15 +80,15 @@ test("returns the newest time of each company for one interval", () => {
   assert.deepEqual(findLastCandleTimes(path, "1d"), new Map([["valeo", "2026-12-09T00:00:00.000Z"]]));
 });
 
-test("a new file is version 7 and can be initialized again", () => {
+test("a new file is version 9 and can be initialized again", () => {
   const path = newDatabase("fresh.sqlite");
   saveCandles(path, [candle]);
   initializeLibrarium(path);
-  assert.deepEqual(query(path, "PRAGMA user_version"), [{ user_version: 7 }]);
+  assert.deepEqual(query(path, "PRAGMA user_version"), [{ user_version: 9 }]);
   assert.equal(query(path, "SELECT * FROM market_candles").length, 1);
 });
 
-test("upgrades versions 2, 3, and 4 to version 7 and keeps the sentiment results", () => {
+test("upgrades versions 2, 3, and 4 to version 9 and keeps the sentiment results", () => {
   for (const version of [2, 3, 4]) {
     // Build an old file: today's schema without the parts that version did not have.
     const path = newDatabase(`version-${version}.sqlite`);
@@ -95,11 +100,12 @@ test("upgrades versions 2, 3, and 4 to version 7 and keeps the sentiment results
     query(path, "DROP TABLE global_analysis_rows");
     if (version < 4) query(path, "DROP TABLE market_candles");
     if (version === 2) query(path, "DROP INDEX sentiment_results_runAt");
+    dropNewsTables(path);
     query(path, `PRAGMA user_version = ${version}`);
 
     initializeLibrarium(path);
     saveCandles(path, [candle]);
-    assert.deepEqual(query(path, "PRAGMA user_version"), [{ user_version: 7 }]);
+    assert.deepEqual(query(path, "PRAGMA user_version"), [{ user_version: 9 }]);
     assert.equal(query(path, "SELECT name FROM sqlite_master WHERE name = 'global_analysis_rows'").length, 1);
     assert.equal(findSentimentResults(path, {}).length, 1);
     assert.equal(query(path, "SELECT name FROM sqlite_master WHERE name = 'sentiment_results_runAt'").length, 1);
@@ -108,14 +114,15 @@ test("upgrades versions 2, 3, and 4 to version 7 and keeps the sentiment results
 
 test("refuses an unknown schema version", () => {
   const path = newDatabase("unknown.sqlite");
-  query(path, "PRAGMA user_version = 9");
-  assert.throws(() => initializeLibrarium(path), /Unsupported Librarium schema version: 9/);
+  query(path, "PRAGMA user_version = 10");
+  assert.throws(() => initializeLibrarium(path), /Unsupported Librarium schema version: 10/);
 });
 
 test("a version 4 file keeps its candles when it upgrades", () => {
   const path = newDatabase("version-4-candles.sqlite");
   saveCandles(path, [candle]);
   query(path, "DROP TABLE global_analysis_rows");
+  dropNewsTables(path);
   query(path, "PRAGMA user_version = 4");
   initializeLibrarium(path);
   assert.equal(query(path, "SELECT * FROM market_candles").length, 1);

@@ -1,4 +1,4 @@
-// Runs DeepSeek sentiment analysis for a sector in groups of companies (DEEPSEEK_GROUP_SIZE, default 3).
+// Runs DeepSeek sentiment analysis for a sector in groups of companies (DEEPSEEK_GROUP_SIZE, default 5).
 import type { SentimentResult } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
 import type { Sector } from "../../Shared/types/domain/SectorTypes.ts";
 import { COMPANIES, isCompanyInSector } from "../../Shared/ValueList/Companies.ts";

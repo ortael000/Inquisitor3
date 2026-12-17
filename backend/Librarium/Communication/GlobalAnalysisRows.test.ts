@@ -108,6 +108,11 @@ test("refuses candles of another company or interval", () => {
   assert.throws(() => buildGlobalAnalysisRows({ ...input, candles: [], dailyCandles: [hourly("2026-12-10T14:00:00.000Z")] }), RangeError);
 });
 
+// Removes what versions 8 and 9 added, to build an older file.
+function dropNewsTables(path: string): void {
+  for (const table of ["news_item_companies","news_items","call_log"]) query(path, `DROP TABLE ${table}`);
+}
+
 function newDatabase(name: string): string {
   const path = join(folder, name);
   initializeLibrarium(path);
@@ -134,12 +139,13 @@ test("upgrades versions 5 and 6 with a nullable 1-day score and keeps the stored
     saveGlobalAnalysisRows(path, [row]);
     query(path, "ALTER TABLE global_analysis_rows DROP COLUMN sentiment1d");
     if (version === 5) query(path, "ALTER TABLE global_analysis_rows RENAME TO analysis_rows");
+    dropNewsTables(path);
     query(path, `PRAGMA user_version = ${version}`);
 
     initializeLibrarium(path);
     initializeLibrarium(path);
 
-    assert.deepEqual(query(path, "PRAGMA user_version"), [{ user_version: 7 }]);
+    assert.deepEqual(query(path, "PRAGMA user_version"), [{ user_version: 9 }]);
     assert.deepEqual(query(path, "SELECT name FROM sqlite_schema WHERE name = 'analysis_rows'"), []);
     assert.deepEqual(findGlobalAnalysisRows(path, { latest: true }).map(stored => ({ ...stored })), [row]);
   }

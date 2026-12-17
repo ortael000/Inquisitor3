@@ -1,6 +1,6 @@
 # Scripts (The Emperor)
 
-Status: Tested · Scope: market data, sector sentiment, and global analysis scripts · Workbook ID: EMP-02 · Folder: `backend/TheEmperor/Scripts/`
+Status: Tested · Scope: market data, sector sentiment, global analysis, and news collection scripts · Workbook ID: EMP-02 · Folder: `backend/TheEmperor/Scripts/`
 Module: [The Emperor](TheEmperor.md)
 
 ## Purpose and scope
@@ -8,8 +8,11 @@ Module: [The Emperor](TheEmperor.md)
 Manual scripts run sector sentiment research and store the successful results in Librarium. A [market data script](#market-data-script) updates the stored candles.
 
 - `runSectorAnalysis.ts` runs the sentiment batch for the sector given by `--sector`, which must be in `SECTORS`. It replaces the per-sector scripts.
-- The scripts sit in four folders: `sentiment/` (`runSectorAnalysis.ts`, `runAndSaveAnalysis.ts`), `market/` (`runMarketDataUpdate.ts` and its test, `updateMarketData.ts`), `analysis/` (`runGlobalAnalysisRowsRefresh.ts`), and `data/` (`runLibrariumBackup.ts`, `exportSentimentCsv.ts`).
+- The scripts sit in five folders: `sentiment/` (`runSectorAnalysis.ts`, `runAndSaveAnalysis.ts`), `market/` (`runMarketDataUpdate.ts` and its test, `updateMarketData.ts`), `analysis/` (`runGlobalAnalysisRowsRefresh.ts`), `data/` (`runLibrariumBackup.ts`, `exportSentimentCsv.ts`), and `news/` (`runNewsCollection.ts`, `cleanStoredNewsTexts.ts`, and their tests).
 - The npm scripts `sentiment:sector:ai`, `sentiment:sector:it`, `sentiment:sector:automotive`, `sentiment:sector:semiconductors`, `sentiment:sector:defense`, and `api` launch this command with the matching `--sector` and the local API with `--env-file=backend/.env.local`. Node 24 is pinned in `.nvmrc` and `engines`. `sentiment:all` chains the five sector scripts with `&&`, so it runs them one after another, saves each sector as it finishes, and stops at the first one that fails.
+- `runLibrariumBackup.ts` (`npm run backup [folder]`) writes a dated copy `librarium-YYYY-MM-DD.sqlite` of the database through Librarium's `backupLibrarium`. The folder is the argument, else `BACKUP_DIR`, else `backups/` beside the database. It prints the file written and fails if that day's file exists.
+- `runNewsCollection.ts` (`npm run run:news`) is described in [News collection script](#news-collection-script).
+- `cleanStoredNewsTexts.ts` (`npm run clean:news-texts`) is described in [Stored text cleanup script](#stored-text-cleanup-script).
 - `exportSentimentCsv.ts` (`npm run export:csv [file]`) writes every stored sentiment result as CSV, one column per `SentimentResult` field, to the file given or to standard output. It reads the database from the Config path and takes no filters.
 - Each sentiment command calls [`runAndSaveAnalysis`](../../../backend/TheEmperor/Scripts/sentiment/runAndSaveAnalysis.ts) with its Auspex runner and Librarium save function.
 
@@ -89,6 +92,17 @@ npm script `run:global-analysis`. [`runGlobalAnalysisRowsRefresh.ts`](../../../b
 - Exit code 1 if initialization or the refresh throws, otherwise 0. Nothing is fetched from the network.
 - A disposable database with stored candles and a sentiment result verified that the command wrote one global analysis row and exited successfully. Librarium tests cover the refresh behavior in [Communication](../Librarium/Communication.md#global-analysis-rows).
 
+## News collection script
+
+npm script `run:news`. [`runNewsCollection.ts`](../../../backend/TheEmperor/Scripts/news/runNewsCollection.ts) collects news with Auspex and stores them with Librarium. There is no return value.
+
+- `--from` and `--to` (`YYYY-MM-DD`, both included) default to the last three UTC days, ending today.
+- `--company <companyId>` or `--sector <sector>` (not both) limit the run. Without them every company is collected, one paid DeepSeek search each. With `--sector`, a company listed in a second sector uses that sector's prompt.
+- Each company is saved as soon as it is collected, in one transaction holding its items, company links, and [call log](../Shared/GlobalType.md#call-log-types) row, so an interrupted run keeps the finished companies. There is no resume: a rerun calls every selected company again. It prints one line per company (new, duplicates, fetch statuses). If a save fails, it tries to log that company with `ok` false, and the other companies continue.
+- Exit code 1 if any company failed or the options are wrong.
+
+Run it with `npm run run:news -- --company nvidia`. Tested 2026-12-16 with [`runNewsCollection.test.ts`](../../../backend/TheEmperor/Scripts/news/runNewsCollection.test.ts) and one live NVIDIA run: 7 items received and stored, 5 with direct full text, 1 paywall, 1 without article text.
+
 ## Dependencies
 
 - Calls Auspex (AUS-06) for sector sentiment research, and Librarium (LIB-02, LIB-03) for initialization and transactional writes.
@@ -112,3 +126,12 @@ After extracting the shared workflow, both command entry points passed offline c
 ## Open decisions
 
 - Whether any scripts will run on a schedule.
+
+## Stored text cleanup script
+
+npm script `clean:news-texts`. [`cleanStoredNewsTexts.ts`](../../../backend/TheEmperor/Scripts/news/cleanStoredNewsTexts.ts) applies Auspex `validateFullText` to every stored full text with Librarium. It prints one line per article (id, company, source, URL, length, decision) and the totals. There is no return value.
+
+- By default it only lists and writes nothing.
+- With `-- --apply`, one transaction sets rejected texts to `null` with `fetchStatus` `error` and `fetchError` `invalid text: <reason>`, and replaces texts whose banner was removed. Flagged texts are not changed. A second run changes nothing.
+
+Back up the database before `--apply`. Tested 2026-12-16 with [`cleanStoredNewsTexts.test.ts`](../../../backend/TheEmperor/Scripts/news/cleanStoredNewsTexts.test.ts) on a temporary database, and run in list mode on the real database.

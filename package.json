@@ -14,6 +14,8 @@
     "sentiment:sector:defense": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/sentiment/runSectorAnalysis.ts --sector defense-weapons-us-europe",
     "sentiment:all": "npm run sentiment:sector:ai && npm run sentiment:sector:it && npm run sentiment:sector:automotive && npm run sentiment:sector:semiconductors && npm run sentiment:sector:defense",
     "api": "node --env-file=backend/.env.local backend/TheEmperor/MainApp/Server.ts",
+    "run:news": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/news/runNewsCollection.ts",
+    "clean:news-texts": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/news/cleanStoredNewsTexts.ts",
     "run:market": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/market/runMarketDataUpdate.ts",
     "run:global-analysis": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/analysis/runGlobalAnalysisRowsRefresh.ts",
     "backup": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/data/runLibrariumBackup.ts",
@@ -25,6 +27,8 @@
     "typescript": "^5.9.0"
   },
   "dependencies": {
+    "@mozilla/readability": "^0.6.0",
+    "linkedom": "^0.18.15",
     "yahoo-finance2": "^4.0.6"
   }
 }
