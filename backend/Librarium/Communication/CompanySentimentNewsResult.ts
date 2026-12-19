@@ -17,7 +17,7 @@ export interface CompanySentimentNewsPending {
 }
 
 /**
- * Lists the company-days with at least one linked article (`news_item_companies`) whose UTC publication day (first 10
+ * Lists the company-days with at least one linked article (`news_item_company_table`) whose UTC publication day (first 10
  * characters of `publishedAt`) is up to `today` (UTC YYYY-MM-DD), or, by default, up to and including it (`includeToday` false excludes today).
  * Each keeps its `maxArticles` most recent articles. It is returned only when no stored rating for that company and day
  * has the same latest collection time and article count as the articles kept.
@@ -41,14 +41,14 @@ export function findCompanySentimentNewsPending(
           ROW_NUMBER() OVER (
             PARTITION BY link.companyId, substr(item.publishedAt, 1, 10) ORDER BY item.publishedAt DESC, item.id DESC
           ) AS rank
-        FROM news_items item JOIN news_item_companies link ON link.newsId = item.id
+        FROM news_item_table item JOIN news_item_company_table link ON link.newsId = item.id
         WHERE substr(item.publishedAt, 1, 10) ${includeToday ? "<=" : "<"} ?
       ) WHERE rank <= ?
       ORDER BY day, companyId, rank
     `).all(today, maxArticles) as unknown as { companyId: string; day: string; id: number; collectedAt: string }[];
 
     const rated = new Set(
-      (database.prepare("SELECT companyId, day, latestCollectedAt, articleCount FROM daily_news_sentiment").all() as
+      (database.prepare("SELECT companyId, day, latestCollectedAt, articleCount FROM company_sentiment_news_result_table").all() as
         unknown as { companyId: string; day: string; latestCollectedAt: string; articleCount: number }[])
         .map(row => `${row.companyId}|${row.day}|${row.latestCollectedAt}|${row.articleCount}`),
     );
@@ -62,8 +62,8 @@ export function findCompanySentimentNewsPending(
       groups.set(key, group);
     }
 
-    const findItem = database.prepare("SELECT * FROM news_items WHERE id = ?");
-    const findLinks = database.prepare("SELECT companyId FROM news_item_companies WHERE newsId = ? ORDER BY companyId");
+    const findItem = database.prepare("SELECT * FROM news_item_table WHERE id = ?");
+    const findLinks = database.prepare("SELECT companyId FROM news_item_company_table WHERE newsId = ? ORDER BY companyId");
     return [...groups.values()]
       .filter(group => !rated.has(`${group.companyId}|${group.day}|${latestTimestamp(group.collected)}|${group.ids.length}`))
       .map(({ companyId, day, ids }) => ({
@@ -101,7 +101,7 @@ export function findCompanySentimentNewsResults(
     database.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
     return database.prepare(`
       SELECT companyId, sector, day, sentiment, rationale, latestCollectedAt, articleCount, provider, model, runAt
-      FROM daily_news_sentiment WHERE ${clauses.join(" AND ")}
+      FROM company_sentiment_news_result_table WHERE ${clauses.join(" AND ")}
       ORDER BY runAt DESC, day DESC, latestCollectedAt DESC, articleCount DESC
       ${limit === undefined ? "" : "LIMIT ?"}
     `).all(...parameters).map(row => ({ ...row }) as unknown as CompanySentimentNewsResult);
@@ -129,7 +129,7 @@ export function saveCompanySentimentNewsResult(databasePath: string, results: re
     database.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
     database.exec("BEGIN IMMEDIATE");
     const insert = database.prepare(`
-      INSERT INTO daily_news_sentiment
+      INSERT INTO company_sentiment_news_result_table
         (companyId, sector, day, sentiment, rationale, latestCollectedAt, articleCount, provider, model, runAt)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);

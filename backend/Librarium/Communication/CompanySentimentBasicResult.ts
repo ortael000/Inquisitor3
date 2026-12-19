@@ -20,7 +20,7 @@ function readStoredResult(row: Record<string, unknown>): CompanySentimentBasicRe
   const problem =
     !isText(companyId) ? "blank or missing company ID" :
     !SECTORS.some(value => value === sector) ? `unknown sector ${JSON.stringify(sector)}` :
-    analysisType !== "sentiment" ? `unknown analysis type ${JSON.stringify(analysisType)}` :
+    analysisType !== "company-sentiment-basic" ? `unknown analysis type ${JSON.stringify(analysisType)}` :
     !isText(promptId) ? "blank or missing prompt ID" :
     !isText(provider) ? "blank or missing provider" :
     !isText(model) ? "blank or missing model" :
@@ -57,14 +57,14 @@ export function saveCompanySentimentBasicResult(databasePath: string, results: r
     database.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
     database.exec("BEGIN IMMEDIATE");
     const insert = database.prepare(`
-      INSERT INTO sentiment_results
+      INSERT INTO company_sentiment_basic_result_table
         (companyId, sector, analysisType, provider, runAt, windowDays, promptId, model, sentiment, sourceCount, rationale)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (companyId, sector, analysisType, provider, runAt, windowDays) DO NOTHING
     `);
     const findExisting = database.prepare(`
       SELECT promptId, model, sentiment, sourceCount, rationale
-      FROM sentiment_results
+      FROM company_sentiment_basic_result_table
       WHERE (companyId, sector, analysisType, provider, runAt, windowDays) = (?, ?, ?, ?, ?, ?)
     `);
 
@@ -127,8 +127,8 @@ export function findCompanySentimentBasicResult(
     const source = latest
       ? `(SELECT *, ROW_NUMBER() OVER (
            PARTITION BY companyId, windowDays ORDER BY runAt DESC, sector, analysisType, provider
-         ) AS rank FROM sentiment_results ${where}) WHERE rank = 1`
-      : `sentiment_results ${where}`;
+         ) AS rank FROM company_sentiment_basic_result_table ${where}) WHERE rank = 1`
+      : `company_sentiment_basic_result_table ${where}`;
     const rows = database.prepare(`
       SELECT companyId, sector, analysisType, promptId, provider, model, runAt, windowDays,
         sentiment, sourceCount, rationale

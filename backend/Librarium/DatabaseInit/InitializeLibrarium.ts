@@ -83,7 +83,7 @@ const createNewsTables = `
   CREATE TABLE call_log (
     id INTEGER PRIMARY KEY,
     runAt TEXT NOT NULL,
-    callType TEXT NOT NULL CHECK (callType IN (${quoteList(CALL_TYPES)})),
+    callType TEXT NOT NULL CHECK (callType IN ('sentiment', 'news')),
     companyId TEXT,
     sector TEXT CHECK (sector IN (${quoteList(SECTORS)})),
     ok INTEGER NOT NULL CHECK (ok IN (0, 1)),
@@ -113,8 +113,57 @@ const createDailyNewsSentimentTable = `
   ) STRICT, WITHOUT ROWID;
 `;
 
-const supportedVersions: readonly unknown[] = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
-const currentVersion = 13;
+// Version 14 gives every table its final name and stores the sentiment and call kinds under their full names.
+// The two tables whose CHECK changes are rebuilt. Their rows are copied, and an unmapped value fails the NOT NULL rule.
+const migrateToVersion14 = `
+  ALTER TABLE daily_news_sentiment RENAME TO company_sentiment_news_result_table;
+  ALTER TABLE news_items RENAME TO news_item_table;
+  ALTER TABLE news_item_companies RENAME TO news_item_company_table;
+  ALTER TABLE market_candles RENAME TO market_candle_table;
+
+  CREATE TABLE company_sentiment_basic_result_table (
+    companyId TEXT NOT NULL,
+    sector TEXT NOT NULL,
+    analysisType TEXT NOT NULL CHECK (analysisType = 'company-sentiment-basic'),
+    promptId TEXT NOT NULL CHECK (length(trim(promptId)) > 0),
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL CHECK (length(trim(model)) > 0),
+    runAt TEXT NOT NULL,
+    windowDays INTEGER NOT NULL CHECK (windowDays > 0),
+    sentiment TEXT NOT NULL CHECK (sentiment IN (${allowedSentiments})),
+    sourceCount INTEGER NOT NULL CHECK (sourceCount >= 0),
+    rationale TEXT NOT NULL CHECK (length(trim(rationale)) > 0),
+    PRIMARY KEY (companyId, sector, analysisType, provider, runAt, windowDays)
+  ) STRICT;
+  INSERT INTO company_sentiment_basic_result_table
+    (companyId, sector, analysisType, promptId, provider, model, runAt, windowDays, sentiment, sourceCount, rationale)
+    SELECT companyId, sector, CASE analysisType WHEN 'sentiment' THEN 'company-sentiment-basic' END,
+      promptId, provider, model, runAt, windowDays, sentiment, sourceCount, rationale
+    FROM sentiment_results;
+  DROP TABLE sentiment_results;
+  CREATE INDEX company_sentiment_basic_result_runAt ON company_sentiment_basic_result_table (runAt);
+
+  CREATE TABLE call_log_table (
+    id INTEGER PRIMARY KEY,
+    runAt TEXT NOT NULL,
+    callType TEXT NOT NULL CHECK (callType IN (${quoteList(CALL_TYPES)})),
+    companyId TEXT,
+    sector TEXT CHECK (sector IN (${quoteList(SECTORS)})),
+    ok INTEGER NOT NULL CHECK (ok IN (0, 1)),
+    errorMessage TEXT,
+    details TEXT NOT NULL CHECK (json_valid(details) AND json_type(details) = 'object'),
+    CHECK (companyId IS NOT NULL OR sector IS NOT NULL)
+  ) STRICT;
+  INSERT INTO call_log_table (id, runAt, callType, companyId, sector, ok, errorMessage, details)
+    SELECT id, runAt, CASE callType WHEN 'sentiment' THEN 'company-sentiment-basic' WHEN 'news' THEN 'company-news-collection' END,
+      companyId, sector, ok, errorMessage, details
+    FROM call_log;
+  DROP TABLE call_log;
+  CREATE INDEX call_log_table_callType_runAt ON call_log_table (callType, runAt);
+`;
+
+const supportedVersions: readonly unknown[] = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+const currentVersion = 14;
 
 export function initializeLibrarium(databasePath: string): void {
   mkdirSync(dirname(databasePath), { recursive: true });
@@ -156,7 +205,7 @@ export function initializeLibrarium(databasePath: string): void {
       // Version 4 adds the market candles.
       database.exec(createCandleTable);
     }
-    if (version !== currentVersion) {
+    if (Number(version) < 13) {
       // Version 13 replaces the older data tables. Their rows are derived, so they are dropped and rebuilt by a refresh.
       database.exec("DROP TABLE IF EXISTS analysis_rows; DROP TABLE IF EXISTS global_analysis_rows");
       database.exec(createCompanyMarketSentimentDataTable);
@@ -173,6 +222,7 @@ export function initializeLibrarium(databasePath: string): void {
       if (version === 10) database.exec("DROP TABLE daily_news_sentiment");
       database.exec(createDailyNewsSentimentTable);
     }
+    if (Number(version) < 14) database.exec(migrateToVersion14);
     if (version !== currentVersion) {
       database.exec(`PRAGMA user_version = ${currentVersion}`);
     }

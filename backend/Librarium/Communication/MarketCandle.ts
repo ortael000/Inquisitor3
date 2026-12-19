@@ -23,7 +23,7 @@ export function saveMarketCandle(databasePath: string, candles: readonly Candle[
     database.exec("BEGIN IMMEDIATE");
     // "Upsert": insert the candle, or overwrite it if it is already stored.
     const upsert = database.prepare(`
-      INSERT INTO market_candles (companyId, interval, startAt, open, high, low, close, volume)
+      INSERT INTO market_candle_table (companyId, interval, startAt, open, high, low, close, volume)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (companyId, interval, startAt) DO UPDATE SET
         open = excluded.open, high = excluded.high, low = excluded.low,
@@ -48,14 +48,14 @@ export function findMarketCandleLastTime(databasePath: string, interval: CandleI
     // companyId to the next through the primary key, then each company's newest time is looked up.
     const rows = database.prepare(`
       WITH RECURSIVE companies (companyId) AS (
-        SELECT min(companyId) FROM market_candles
+        SELECT min(companyId) FROM market_candle_table
         UNION ALL
-        SELECT (SELECT min(companyId) FROM market_candles WHERE companyId > companies.companyId)
+        SELECT (SELECT min(companyId) FROM market_candle_table WHERE companyId > companies.companyId)
         FROM companies WHERE companyId IS NOT NULL
       )
       SELECT companyId, (
-        SELECT max(startAt) FROM market_candles
-        WHERE market_candles.companyId = companies.companyId AND interval = ?
+        SELECT max(startAt) FROM market_candle_table
+        WHERE market_candle_table.companyId = companies.companyId AND interval = ?
       ) AS startAt
       FROM companies WHERE companyId IS NOT NULL
     `).all(interval);
@@ -97,7 +97,7 @@ export function findMarketCandle(
     // An empty string sorts before every timestamp, so a missing "from" keeps every candle.
     const rows = database.prepare(`
       SELECT companyId, interval, startAt, open, high, low, close, volume
-      FROM market_candles
+      FROM market_candle_table
       WHERE companyId = ? AND interval = ? AND startAt >= ?
       ORDER BY startAt
     `).all(companyId, interval, from ?? "");

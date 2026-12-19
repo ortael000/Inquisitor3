@@ -29,7 +29,7 @@ saveCompanyNewsCollection(databasePath, [
   article("a", "2020-01-01T10:00:00.000Z", ["nvidia", "amd"]),
   article("b", "2020-01-02T10:00:00.000Z", ["nvidia"]),
   article("c", "2020-01-03T10:00:00.000Z", ["unknown-company"]),
-], { runAt: "2026-12-16T10:00:00.000Z", callType: "news", companyId: "nvidia", sector: "nasdaq-it", ok: true, errorMessage: null, details: {} });
+], { runAt: "2026-12-16T10:00:00.000Z", callType: "company-news-collection", companyId: "nvidia", sector: "nasdaq-it", ok: true, errorMessage: null, details: {} });
 
 const originalReadFile = fsPromises.readFile;
 let runs = 0;
@@ -61,7 +61,7 @@ async function run(args: string[]): Promise<number> {
 function ratings(): Record<string, unknown>[] {
   const database = new DatabaseSync(databasePath);
   try {
-    return database.prepare("SELECT companyId, day, sentiment, articleCount FROM daily_news_sentiment ORDER BY day, companyId")
+    return database.prepare("SELECT companyId, day, sentiment, articleCount FROM company_sentiment_news_result_table ORDER BY day, companyId")
       .all().map(row => ({ ...row }));
   } finally {
     database.close();
@@ -87,7 +87,7 @@ test("rates at most maxCompanyDays pending company-days, then the rest, skipping
 test("today's articles are rated by default, and not with --excludeToday", async () => {
   const now = new Date().toISOString();
   saveCompanyNewsCollection(databasePath, [article("today", now, ["nvidia"])],
-    { runAt: "2020-01-05T00:00:00.000Z", callType: "news", companyId: "nvidia", sector: "nasdaq-it", ok: true, errorMessage: null, details: {} });
+    { runAt: "2020-01-05T00:00:00.000Z", callType: "company-news-collection", companyId: "nvidia", sector: "nasdaq-it", ok: true, errorMessage: null, details: {} });
   const today = now.slice(0, 10);
   assert.equal(await run(["--excludeToday"]), 0);
   assert.equal(ratings().some(row => row.day === today), false);

@@ -4,7 +4,9 @@ import type { Company } from "../../Shared/types/domain/CompanyTypes.ts";
 import type { RunFailure } from "../../Shared/types/workflows/RunResultTypes.ts";
 import { callDeepSeekResearch } from "../Helpers/callDeepSeekResearch.ts";
 
-const analysisType = "sentiment";
+const analysisType = "company-sentiment-basic";
+// The prompt identifier and header still name the prompt kind "sentiment".
+const promptType = "sentiment";
 const responseFormat = [
   "Perform a web search for this company before producing the assessment.",
   "Return only a JSON object with three required fields.",
@@ -45,6 +47,7 @@ export function callCompanySentimentBasic(
     company,
     windowDays,
     analysisType,
+    promptType,
     responseFormat,
     readAssessment: readSentimentAssessment,
   });

@@ -89,9 +89,9 @@ test("a failed save for one company does not block the other", async () => {
   assert.equal(await run(path), 0);
   // Make the database refuse any further write for Apple.
   const database = new DatabaseSync(path);
-  database.exec(`CREATE TRIGGER refuse_apple BEFORE INSERT ON market_candles
+  database.exec(`CREATE TRIGGER refuse_apple BEFORE INSERT ON market_candle_table
     WHEN NEW.companyId = 'apple' BEGIN SELECT RAISE(ABORT, 'disk problem'); END`);
-  database.exec("DELETE FROM market_candles");
+  database.exec("DELETE FROM market_candle_table");
   database.close();
 
   fakeYahoo();

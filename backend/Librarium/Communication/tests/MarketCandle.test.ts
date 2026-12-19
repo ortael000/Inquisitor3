@@ -19,8 +19,21 @@ const candle: Candle = {
 };
 
 // Removes what versions 8 and 9 added, to build an older file.
+// Gives a current file the sentiment table that versions 2 to 13 had, with its rows.
+function useVersion13SentimentTable(path: string): void {
+  query(path, `CREATE TABLE sentiment_results (
+    companyId TEXT NOT NULL, sector TEXT NOT NULL, analysisType TEXT NOT NULL, promptId TEXT NOT NULL,
+    provider TEXT NOT NULL, model TEXT NOT NULL, runAt TEXT NOT NULL, windowDays INTEGER NOT NULL,
+    sentiment TEXT NOT NULL, sourceCount INTEGER NOT NULL, rationale TEXT NOT NULL,
+    PRIMARY KEY (companyId, sector, analysisType, provider, runAt, windowDays)) STRICT`);
+  query(path, `INSERT INTO sentiment_results SELECT companyId, sector, 'sentiment', promptId, provider, model, runAt,
+    windowDays, sentiment, sourceCount, rationale FROM company_sentiment_basic_result_table`);
+  query(path, "DROP TABLE company_sentiment_basic_result_table");
+  query(path, "CREATE INDEX sentiment_results_runAt ON sentiment_results (runAt)");
+}
+
 function dropNewsTables(path: string): void {
-  for (const table of ["daily_news_sentiment","news_item_companies","news_items","call_log"]) query(path, `DROP TABLE ${table}`);
+  for (const table of ["company_sentiment_news_result_table","news_item_company_table","news_item_table","call_log_table"]) query(path, `DROP TABLE ${table}`);
 }
 
 function newDatabase(name: string): string {
@@ -41,7 +54,7 @@ function query(path: string, sql: string): Record<string, unknown>[] {
 test("stores candles and reads them back unchanged", () => {
   const path = newDatabase("round-trip.sqlite");
   saveMarketCandle(path, [candle]);
-  assert.deepEqual(query(path, "SELECT * FROM market_candles"), [{ ...candle }]);
+  assert.deepEqual(query(path, "SELECT * FROM market_candle_table"), [{ ...candle }]);
 });
 
 test("overwrites an existing candle and adds no duplicate", () => {
@@ -49,7 +62,7 @@ test("overwrites an existing candle and adds no duplicate", () => {
   saveMarketCandle(path, [candle]);
   saveMarketCandle(path, [candle]);
   saveMarketCandle(path, [{ ...candle, close: 11.5, volume: 250 }]);
-  assert.deepEqual(query(path, "SELECT close, volume FROM market_candles"), [{ close: 11.5, volume: 250 }]);
+  assert.deepEqual(query(path, "SELECT close, volume FROM market_candle_table"), [{ close: 11.5, volume: 250 }]);
 });
 
 test("stores nothing when one candle of the batch is invalid", () => {
@@ -61,7 +74,7 @@ test("stores nothing when one candle of the batch is invalid", () => {
     const bad = { ...candle, startAt: "2026-12-10T15:30:00.000Z", ...changes };
     assert.throws(() => saveMarketCandle(path, [candle, bad]), JSON.stringify(changes));
   }
-  assert.deepEqual(query(path, "SELECT * FROM market_candles"), []);
+  assert.deepEqual(query(path, "SELECT * FROM market_candle_table"), []);
   saveMarketCandle(path, []);
 });
 
@@ -80,52 +93,56 @@ test("returns the newest time of each company for one interval", () => {
   assert.deepEqual(findMarketCandleLastTime(path, "1d"), new Map([["valeo", "2026-12-09T00:00:00.000Z"]]));
 });
 
-test("a new file is version 13 and can be initialized again", () => {
+test("a new file is version 14 and can be initialized again", () => {
   const path = newDatabase("fresh.sqlite");
   saveMarketCandle(path, [candle]);
   initializeLibrarium(path);
-  assert.deepEqual(query(path, "PRAGMA user_version"), [{ user_version: 13 }]);
-  assert.equal(query(path, "SELECT * FROM market_candles").length, 1);
+  assert.deepEqual(query(path, "PRAGMA user_version"), [{ user_version: 14 }]);
+  assert.equal(query(path, "SELECT * FROM market_candle_table").length, 1);
 });
 
-test("upgrades versions 2, 3, and 4 to version 13 and keeps the sentiment results", () => {
+test("upgrades versions 2, 3, and 4 to version 14 and keeps the sentiment results", () => {
   for (const version of [2, 3, 4]) {
     // Build an old file: today's schema without the parts that version did not have.
     const path = newDatabase(`version-${version}.sqlite`);
     saveCompanySentimentBasicResult(path, [{
-      companyId: "nvidia", sector: "nasdaq-it", analysisType: "sentiment", promptId: "nasdaq-it.sentiment",
+      companyId: "nvidia", sector: "nasdaq-it", analysisType: "company-sentiment-basic", promptId: "nasdaq-it.sentiment",
       provider: "deepseek", model: "deepseek-flash", runAt: "2026-12-10T10:00:00.000Z", windowDays: 3,
       sentiment: "neutral", sourceCount: 1, rationale: "Nothing new.",
     }]);
     query(path, "DROP TABLE company_market_sentiment_data_table");
-    if (version < 4) query(path, "DROP TABLE market_candles");
+    if (version < 4) query(path, "DROP TABLE market_candle_table");
+    else query(path, "ALTER TABLE market_candle_table RENAME TO market_candles");
+    useVersion13SentimentTable(path);
     if (version === 2) query(path, "DROP INDEX sentiment_results_runAt");
     dropNewsTables(path);
     query(path, `PRAGMA user_version = ${version}`);
 
     initializeLibrarium(path);
     saveMarketCandle(path, [candle]);
-    assert.deepEqual(query(path, "PRAGMA user_version"), [{ user_version: 13 }]);
+    assert.deepEqual(query(path, "PRAGMA user_version"), [{ user_version: 14 }]);
     assert.equal(query(path, "SELECT name FROM sqlite_master WHERE name = 'company_market_sentiment_data_table'").length, 1);
     assert.equal(findCompanySentimentBasicResult(path, {}).length, 1);
-    assert.equal(query(path, "SELECT name FROM sqlite_master WHERE name = 'sentiment_results_runAt'").length, 1);
+    assert.equal(query(path, "SELECT name FROM sqlite_master WHERE name = 'company_sentiment_basic_result_runAt'").length, 1);
   }
 });
 
 test("refuses an unknown schema version", () => {
   const path = newDatabase("unknown.sqlite");
-  query(path, "PRAGMA user_version = 14");
-  assert.throws(() => initializeLibrarium(path), /Unsupported Librarium schema version: 14/);
+  query(path, "PRAGMA user_version = 15");
+  assert.throws(() => initializeLibrarium(path), /Unsupported Librarium schema version: 15/);
 });
 
 test("a version 4 file keeps its candles when it upgrades", () => {
   const path = newDatabase("version-4-candles.sqlite");
   saveMarketCandle(path, [candle]);
   query(path, "DROP TABLE company_market_sentiment_data_table");
+  query(path, "ALTER TABLE market_candle_table RENAME TO market_candles");
+  useVersion13SentimentTable(path);
   dropNewsTables(path);
   query(path, "PRAGMA user_version = 4");
   initializeLibrarium(path);
-  assert.equal(query(path, "SELECT * FROM market_candles").length, 1);
+  assert.equal(query(path, "SELECT * FROM market_candle_table").length, 1);
 });
 
 test("finds the candles of one company and interval from a start, oldest first", () => {

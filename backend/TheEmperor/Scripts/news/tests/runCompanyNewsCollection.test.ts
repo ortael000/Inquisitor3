@@ -66,8 +66,8 @@ function query(sql: string): Record<string, unknown>[] {
 test("stores the items, counts duplicates on the second run, and logs each company", async () => {
   assert.equal(await run(["--company", "nvidia"]), 0);
   assert.equal(await run(["--company", "nvidia"]), 0);
-  assert.equal(query("SELECT * FROM news_items").length, 1);
-  const logs = query("SELECT companyId, sector, ok, details FROM call_log ORDER BY id");
+  assert.equal(query("SELECT * FROM news_item_table").length, 1);
+  const logs = query("SELECT companyId, sector, ok, details FROM call_log_table ORDER BY id");
   const details = logs.map(log => JSON.parse(String(log.details)) as Record<string, unknown>);
   assert.deepEqual(details.map(entry => [entry.insertedCount, entry.duplicateCount]), [[1, 0], [0, 1]]);
   assert.deepEqual([logs[0].companyId, logs[0].sector, logs[0].ok], ["nvidia", "nasdaq-it", 1]);
@@ -77,23 +77,23 @@ test("stores the items, counts duplicates on the second run, and logs each compa
 
 test("a failed company is logged and gives exit code 1", async () => {
   assert.equal(await run(["--company", "amd"], 400), 1);
-  assert.deepEqual(query("SELECT ok FROM call_log WHERE companyId = 'amd'"), [{ ok: 0 }]);
+  assert.deepEqual(query("SELECT ok FROM call_log_table WHERE companyId = 'amd'"), [{ ok: 0 }]);
 });
 
 test("bad options stop before any call", async () => {
-  const before = query("SELECT * FROM call_log").length;
+  const before = query("SELECT * FROM call_log_table").length;
   for (const args of [["--company", "nobody"], ["--sector", "banking"], ["--company", "amd", "--sector", "nasdaq-it"],
     ["--from", "2026-12-16", "--to", "2026-12-14"]]) {
     assert.equal(await run(args), 1, args.join(" "));
   }
-  assert.equal(query("SELECT * FROM call_log").length, before);
+  assert.equal(query("SELECT * FROM call_log_table").length, before);
 });
 
 test("in a sector run, a failed company does not keep the others from being saved", async () => {
   const sector = COMPANIES.filter(company => company.sector === "nasdaq-ai");
-  const before = query("SELECT * FROM call_log").length;
+  const before = query("SELECT * FROM call_log_table").length;
   assert.equal(await run(["--sector", "nasdaq-ai"], 200, sector[0].name), 1);
-  const logs = query(`SELECT companyId, ok FROM call_log WHERE id > ${before}`);
+  const logs = query(`SELECT companyId, ok FROM call_log_table WHERE id > ${before}`);
   assert.equal(logs.length, sector.length);
   assert.deepEqual(logs.filter(log => !log.ok).map(log => log.companyId), [sector[0].companyId]);
 });

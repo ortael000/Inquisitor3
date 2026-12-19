@@ -200,7 +200,7 @@ export function findCompanyMarketSentimentDataRowGaps(
   try {
     database.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
     const countCandles = database.prepare(
-      "SELECT count(*) AS count FROM market_candles WHERE companyId = ? AND interval = '1h'",
+      "SELECT count(*) AS count FROM market_candle_table WHERE companyId = ? AND interval = '1h'",
     );
     const summarizeRows = database.prepare(
       "SELECT count(*) AS count, max(startAt) AS lastStartAt FROM company_market_sentiment_data_table WHERE companyId = ?",

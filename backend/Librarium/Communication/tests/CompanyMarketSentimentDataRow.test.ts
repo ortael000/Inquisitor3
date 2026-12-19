@@ -32,7 +32,7 @@ function daily(date: string, volume: number): Candle {
 
 function run(runAt: string, sentiment: Sentiment, windowDays: number): CompanySentimentBasicResult {
   return {
-    companyId: "nvidia", sector: "nasdaq-it", analysisType: "sentiment", promptId: "nasdaq-it.sentiment",
+    companyId: "nvidia", sector: "nasdaq-it", analysisType: "company-sentiment-basic", promptId: "nasdaq-it.sentiment",
     provider: "deepseek", model: "deepseek-flash", runAt, windowDays, sentiment, sourceCount: 1, rationale: "Text.",
   };
 }

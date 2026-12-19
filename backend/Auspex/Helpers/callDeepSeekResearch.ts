@@ -13,6 +13,7 @@ type DeepSeekResearchInput<TAnalysisType extends string, TFields extends object>
   company: Company;
   windowDays: number;
   analysisType: TAnalysisType;
+  promptType: string;
   responseFormat: string;
   readAssessment: (answer: Record<string, unknown>) => TFields;
 };
@@ -34,12 +35,12 @@ type DeepSeekResearchOutcome<TAnalysisType extends string, TFields extends objec
   | { ok: false; failure: RunFailure };
 
 export async function callDeepSeekResearch<TAnalysisType extends string, TFields extends object>(
-  { promptId, company, windowDays, analysisType, responseFormat, readAssessment }:
+  { promptId, company, windowDays, analysisType, promptType, responseFormat, readAssessment }:
     DeepSeekResearchInput<TAnalysisType, TFields>,
 ): Promise<DeepSeekResearchOutcome<TAnalysisType, TFields>> {
   const { companyId } = company;
   try {
-    const { body: rawPrompt, sector } = await loadPromptBody(promptId, company, analysisType);
+    const { body: rawPrompt, sector } = await loadPromptBody(promptId, company, promptType);
     const apiKey = getDeepSeekApiKey();
     const runAt = new Date().toISOString();
     const prompt = buildFinalPrompt(rawPrompt, company.name, windowDays, runAt, responseFormat);

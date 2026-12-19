@@ -41,7 +41,7 @@ function setup(name: string): string {
 
 function addRun(path: string, runAt: string, sentiment: Sentiment, windowDays = 7, companyId = "nvidia"): void {
   saveCompanySentimentBasicResult(path, [{
-    companyId, sector: "nasdaq-it", analysisType: "sentiment", promptId: "nasdaq-it.sentiment", provider: "deepseek",
+    companyId, sector: "nasdaq-it", analysisType: "company-sentiment-basic", promptId: "nasdaq-it.sentiment", provider: "deepseek",
     model: "deepseek-flash", runAt, windowDays, sentiment, sourceCount: 1, rationale: "Text.",
   }]);
 }
@@ -160,7 +160,7 @@ test("handles a company without candles and an empty database", () => {
 
 test("stops with the company named when a company fails, keeping the companies saved before it", () => {
   const path = setup("failure.sqlite");
-  change(path, "UPDATE market_candles SET startAt = 'bad' WHERE companyId = 'nvidia' AND startAt = '2026-12-01T14:30:00.000Z'");
+  change(path, "UPDATE market_candle_table SET startAt = 'bad' WHERE companyId = 'nvidia' AND startAt = '2026-12-01T14:30:00.000Z'");
   assert.throws(() => refreshCompanyMarketSentimentDataRows(path, { ...options, companies: [apple, nvidia] }), /nvidia/);
   assert.equal(rows(path, "apple").length, 24);
   assert.equal(rows(path).length, 0);

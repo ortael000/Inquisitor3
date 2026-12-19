@@ -9,13 +9,13 @@ const busyTimeoutMs = 5_000;
 // Inserts the items and their company links on an open transaction. Returns how many articles were new.
 function insertNewsItems(database: DatabaseSync, items: readonly NewsItemNew[]): number {
   const insert = database.prepare(`
-    INSERT INTO news_items (title, url, normalizedUrl, publishedAt, source, sourceType, summaryEn, language,
+    INSERT INTO news_item_table (title, url, normalizedUrl, publishedAt, source, sourceType, summaryEn, language,
       sector, queriedCompanyId, fullText, fetchStatus, fetchError, collectedAt, publishedPrecision)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (normalizedUrl) DO NOTHING
   `);
-  const findId = database.prepare("SELECT id FROM news_items WHERE normalizedUrl = ?");
-  const link = database.prepare("INSERT OR IGNORE INTO news_item_companies (newsId, companyId) VALUES (?, ?)");
+  const findId = database.prepare("SELECT id FROM news_item_table WHERE normalizedUrl = ?");
+  const link = database.prepare("INSERT OR IGNORE INTO news_item_company_table (newsId, companyId) VALUES (?, ?)");
   let insertedCount = 0;
 
   for (const item of items) {
@@ -74,7 +74,7 @@ export function readNewsItemText(databasePath: string): NewsItemText[] {
     database.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
     return database.prepare(`
       SELECT id, queriedCompanyId, source, url, title, summaryEn, language, fullText
-      FROM news_items WHERE fullText IS NOT NULL ORDER BY id
+      FROM news_item_table WHERE fullText IS NOT NULL ORDER BY id
     `).all() as unknown as NewsItemText[];
   } finally {
     database.close();
@@ -88,8 +88,8 @@ export function updateNewsItemText(databasePath: string, updates: readonly NewsI
   try {
     database.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
     database.exec("BEGIN IMMEDIATE");
-    const replace = database.prepare("UPDATE news_items SET fullText = ? WHERE id = ?");
-    const remove = database.prepare("UPDATE news_items SET fullText = NULL, fetchStatus = ?, fetchError = ? WHERE id = ?");
+    const replace = database.prepare("UPDATE news_item_table SET fullText = ? WHERE id = ?");
+    const remove = database.prepare("UPDATE news_item_table SET fullText = NULL, fetchStatus = ?, fetchError = ? WHERE id = ?");
     for (const update of updates) {
       if (update.fullText === null) remove.run(update.fetchStatus, update.fetchError, update.id);
       else replace.run(update.fullText, update.id);

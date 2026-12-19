@@ -30,7 +30,7 @@ function query(path: string, sql: string): Record<string, unknown>[] {
 }
 
 const log: NewCallLog = {
-  runAt: "2026-12-16T10:00:00.000Z", callType: "news", companyId: "nvidia", sector: "nasdaq-it", ok: true,
+  runAt: "2026-12-16T10:00:00.000Z", callType: "company-news-collection", companyId: "nvidia", sector: "nasdaq-it", ok: true,
   errorMessage: null, details: { duplicateCount: 1, insertedCount: 0 },
 };
 
@@ -40,11 +40,11 @@ test("a rerun stores no article twice, adds missing company links, and logs agai
   assert.deepEqual(saveCompanyNewsCollection(path, [item], log), { insertedCount: 1, duplicateCount: 0 });
   assert.deepEqual(saveCompanyNewsCollection(path, [{ ...item, title: "Other", companyIds: ["nvidia", "amd"] }], log),
     { insertedCount: 0, duplicateCount: 1 });
-  assert.deepEqual(query(path, "SELECT title, fetchStatus, fullText FROM news_items"),
+  assert.deepEqual(query(path, "SELECT title, fetchStatus, fullText FROM news_item_table"),
     [{ title: "Title", fetchStatus: "blocked", fullText: null }]);
-  assert.deepEqual(query(path, "SELECT companyId FROM news_item_companies ORDER BY companyId"),
+  assert.deepEqual(query(path, "SELECT companyId FROM news_item_company_table ORDER BY companyId"),
     [{ companyId: "amd" }, { companyId: "nvidia" }]);
-  assert.deepEqual(query(path, "SELECT details FROM call_log ORDER BY id").map(row => JSON.parse(String(row.details))),
+  assert.deepEqual(query(path, "SELECT details FROM call_log_table ORDER BY id").map(row => JSON.parse(String(row.details))),
     [{ duplicateCount: 1, insertedCount: 1 }, { duplicateCount: 2, insertedCount: 0 }]);
 });
 
@@ -54,7 +54,7 @@ test("writes items, links, and log entry together or not at all", () => {
   const bad = { ...item, normalizedUrl: "https://example.com/b", title: " " };
   assert.throws(() => saveCompanyNewsCollection(path, [item, bad], log));
   assert.throws(() => saveCompanyNewsCollection(path, [item], { ...log, companyId: null, sector: null }));
-  for (const table of ["news_items", "news_item_companies", "call_log"]) {
+  for (const table of ["news_item_table", "news_item_company_table", "call_log_table"]) {
     assert.deepEqual(query(path, `SELECT * FROM ${table}`), [], table);
   }
 });

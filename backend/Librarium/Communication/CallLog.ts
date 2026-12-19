@@ -7,7 +7,7 @@ const busyTimeoutMs = 5_000;
 /** Adds one entry on an open connection, so a caller can include it in its transaction. Returns its id. */
 export function insertCallLog(database: DatabaseSync, log: NewCallLog): number {
   const { lastInsertRowid } = database.prepare(`
-    INSERT INTO call_log (runAt, callType, companyId, sector, ok, errorMessage, details)
+    INSERT INTO call_log_table (runAt, callType, companyId, sector, ok, errorMessage, details)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `).run(log.runAt, log.callType, log.companyId, log.sector, log.ok ? 1 : 0, log.errorMessage,
     JSON.stringify(log.details));

@@ -30,7 +30,7 @@ function item(name: string, fullText: string | null): NewsItemNew {
 function rows(): Record<string, unknown>[] {
   const database = new DatabaseSync(path, { readOnly: true });
   try {
-    return database.prepare("SELECT fullText, fetchStatus, fetchError FROM news_items ORDER BY id").all()
+    return database.prepare("SELECT fullText, fetchStatus, fetchError FROM news_item_table ORDER BY id").all()
       .map(row => ({ ...row }));
   } finally {
     database.close();
@@ -57,7 +57,7 @@ test("lists without writing, applies once, and changes nothing on a second run",
   saveCompanyNewsCollection(path, [
     item("good", article), item("banner", `Accept all cookies\n${article}`), item("short", paragraph), item("none", null),
   ], {
-    runAt: "2026-12-16T10:00:00.000Z", callType: "news", companyId: "nvidia", sector: "nasdaq-it", ok: true,
+    runAt: "2026-12-16T10:00:00.000Z", callType: "company-news-collection", companyId: "nvidia", sector: "nasdaq-it", ok: true,
     errorMessage: null, details: {},
   });
   const before = rows();

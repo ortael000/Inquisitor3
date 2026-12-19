@@ -113,11 +113,16 @@ function writeWorksheet(database: DatabaseSync, table: string, file: string): nu
   return count;
 }
 
+// Excel limits a worksheet name to 31 characters, so the _table suffix is left out.
+function sheetName(table: string): string {
+  return table.replace(/_table$/, "");
+}
+
 function writeWorkbookFiles(root: string, tables: string[]): void {
   const writeXml = (name: string, content: string): void => writeFileSync(join(root, name), xmlDeclaration + content);
   writeXml("[Content_Types].xml", `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${tables.map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`);
   writeXml("_rels/.rels", `<Relationships xmlns="${packageNamespace}"><Relationship Id="rId1" Type="${relationshipNamespace}/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
-  writeXml("xl/workbook.xml", `<workbook xmlns="${spreadsheetNamespace}" xmlns:r="${relationshipNamespace}"><bookViews><workbookView/></bookViews><sheets>${tables.map((table, index) => `<sheet name="${escapeXml(table)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join("")}</sheets></workbook>`);
+  writeXml("xl/workbook.xml", `<workbook xmlns="${spreadsheetNamespace}" xmlns:r="${relationshipNamespace}"><bookViews><workbookView/></bookViews><sheets>${tables.map((table, index) => `<sheet name="${escapeXml(sheetName(table))}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join("")}</sheets></workbook>`);
   writeXml("xl/_rels/workbook.xml.rels", `<Relationships xmlns="${packageNamespace}">${tables.map((_, index) => `<Relationship Id="rId${index + 1}" Type="${relationshipNamespace}/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`).join("")}</Relationships>`);
 }
 
@@ -138,7 +143,7 @@ function exportAllTables(): void {
       database.exec("BEGIN");
       const tables = database.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY rowid").all().map(row => String(row.name));
       if (tables.length === 0) throw new Error("No database tables found");
-      if (tables.some(table => table.length > 31 || /[\[\]:*?/\\]/.test(table))) throw new Error("A database table name is invalid as an Excel worksheet name");
+      if (tables.some(table => sheetName(table).length > 31 || /[\[\]:*?/\\]/.test(table))) throw new Error("A database table name is invalid as an Excel worksheet name");
       tables.forEach((table, index) => {
         const count = writeWorksheet(database, table, join(root, "xl", "worksheets", `sheet${index + 1}.xml`));
         console.log(`${table}: ${count} rows exported.`);

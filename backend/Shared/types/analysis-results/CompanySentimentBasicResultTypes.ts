@@ -15,8 +15,8 @@ export type Sentiment = (typeof SENTIMENTS)[number];
 export interface CompanySentimentBasicResult {
   companyId: string;
   sector: Sector;
-  analysisType: "sentiment";
-  /** Nonblank identifier of the prompt used, in "<sector>.<analysisType>" form. */
+  analysisType: "company-sentiment-basic";
+  /** Nonblank identifier of the prompt used, in "<sector>.sentiment" form. */
   promptId: string;
   provider: string;
   /** Nonblank name of the provider model that produced the assessment. */

@@ -16,7 +16,7 @@ const folder = mkdtempSync(join(tmpdir(), "daily-news-test-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 
 const log: NewCallLog = {
-  runAt: "2026-12-16T10:00:00.000Z", callType: "news", companyId: "nvidia", sector: "nasdaq-it", ok: true,
+  runAt: "2026-12-16T10:00:00.000Z", callType: "company-news-collection", companyId: "nvidia", sector: "nasdaq-it", ok: true,
   errorMessage: null, details: {},
 };
 const article = (name: string, publishedAt: string, companyIds: string[], collectedAt = "2026-12-16T10:00:00.000Z"): NewsItemNew => ({
@@ -118,12 +118,12 @@ test("two ratings of the same day with different pairs coexist, and a duplicate 
   saveCompanySentimentNewsResult(path, []);
   saveCompanySentimentNewsResult(path, [rating("nvidia", "2026-12-15", 2), rating("amd", "2026-12-15", 1)]);
   saveCompanySentimentNewsResult(path, [{ ...rating("nvidia", "2026-12-15", 5, "2026-12-16T12:00:00.000Z"), sentiment: "pessimistic" }]);
-  assert.deepEqual(query(path, "SELECT companyId, sentiment, articleCount FROM daily_news_sentiment ORDER BY companyId, articleCount"),
+  assert.deepEqual(query(path, "SELECT companyId, sentiment, articleCount FROM company_sentiment_news_result_table ORDER BY companyId, articleCount"),
     [{ companyId: "amd", sentiment: "optimistic", articleCount: 1 },
       { companyId: "nvidia", sentiment: "optimistic", articleCount: 2 },
       { companyId: "nvidia", sentiment: "pessimistic", articleCount: 5 }]);
   assert.throws(() => saveCompanySentimentNewsResult(path, [rating("amd", "2026-12-14", 1), rating("amd", "2026-12-15", 1)]), /already exists/);
-  assert.equal(query(path, "SELECT * FROM daily_news_sentiment").length, 3);
+  assert.equal(query(path, "SELECT * FROM company_sentiment_news_result_table").length, 3);
 });
 
 test("a bad rating stops the whole save", () => {
@@ -134,5 +134,5 @@ test("a bad rating stops the whole save", () => {
     { ...good, latestCollectedAt: "2026-12-16" }, { ...good, latestCollectedAt: "2026-12-17T10:00:00.000Z" }]) {
     assert.throws(() => saveCompanySentimentNewsResult(path, [rating("amd", "2026-12-15", 1), bad]), RangeError);
   }
-  assert.deepEqual(query(path, "SELECT * FROM daily_news_sentiment"), []);
+  assert.deepEqual(query(path, "SELECT * FROM company_sentiment_news_result_table"), []);
 });

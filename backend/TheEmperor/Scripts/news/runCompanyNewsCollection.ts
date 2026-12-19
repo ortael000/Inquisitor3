@@ -35,7 +35,7 @@ function selectCompanies(companyId: string | undefined, sectorName: string | und
 function store(databasePath: string, collection: CompanyNewsCollectionResult): boolean {
   const { companyId, sector, runAt, ok, errorMessage, items } = collection;
   const log: NewCallLog = {
-    runAt, callType: "news", companyId, sector, ok, errorMessage, details: { ...collection.details },
+    runAt, callType: "company-news-collection", companyId, sector, ok, errorMessage, details: { ...collection.details },
   };
   try {
     const { insertedCount, duplicateCount } = saveCompanyNewsCollection(databasePath, items, log);
