@@ -2,4 +2,6 @@
 /backend/Librarium/Database/librarium.sqlite
 /backend/Librarium/Database/librarium.sqlite-*
 /backend/Librarium/Database/backups/
+/backend/Librarium/Database/
+/backend/Librarium/Database-test/
 /node_modules/
