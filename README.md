@@ -72,7 +72,7 @@ Each sector script runs `backend/TheEmperor/Scripts/sentiment/runCompanySentimen
 
 ## Update market data
 
-`npm run run:market` updates the hourly and daily candles of every company from Yahoo Finance (no key needed; about a minute). `npm run run:market -- --company <companyId>` updates one, and adding `--full` reloads that company's history (727 days). Candles are stored in the `market_candles` table of `librarium.sqlite`. See the [script design](InstructionForAI/DesignPerModule/TheEmperor/Scripts.md#market-data-script).
+`npm run run:market` updates the hourly and daily candles of every company from Yahoo Finance (no key needed; about a minute). `npm run run:market -- --company <companyId>` updates one, and adding `--full` reloads that company's history (727 days). Candles are stored in the `market_candle_table` table of `librarium.sqlite`. See the [script design](InstructionForAI/DesignPerModule/TheEmperor/Scripts.md#market-data-script).
 
 ## Build the company market sentiment data rows
 

@@ -1,6 +1,6 @@
 # TableBuilder (Librarium)
 
-Status: Tested · Scope: sentiment results, market candles, company market sentiment data table, news tables, and call log (schema version 9). The `daily_news_sentiment` table (schema version 11) is Built: the Auspex call, batch, Librarium functions, and Emperor script that fill it are built and tested with mocks but not yet run for real · Workbook ID: LIB-02 · Folder: `backend/Librarium/DatabaseInit/`
+Status: Tested · Scope: sentiment results, market candles, company market sentiment data table, news tables, and call log (schema version 9). The `company_sentiment_news_result_table` table (schema version 11) is Built: the Auspex call, batch, Librarium functions, and Emperor script that fill it are built and tested with mocks but not yet run for real · Workbook ID: LIB-02 · Folder: `backend/Librarium/DatabaseInit/`
 Module: [Librarium](Librarium.md)
 
 ## Purpose and scope
@@ -13,11 +13,11 @@ Module: [Librarium](Librarium.md)
 
 ## Logic and behavior
 
-The connection waits up to 5 seconds when another connection holds the file. The initializer creates the strict `sentiment_results` table in a new database. All eleven columns match the required [Shared fields](../Shared/GlobalType.md#analysis-result-types). `windowDays` and `sourceCount` are integers and the remaining columns are text. `promptId`, `model`, and `rationale` must be nonblank. The primary key is `companyId`, `sector`, `analysisType`, `provider`, `runAt`, and `windowDays`. It has an index on `runAt`.
+The connection waits up to 5 seconds when another connection holds the file. The initializer creates the strict `company_sentiment_basic_result_table` table in a new database. All eleven columns match the required [Shared fields](../Shared/GlobalType.md#analysis-result-types). `windowDays` and `sourceCount` are integers and the remaining columns are text. `promptId`, `model`, and `rationale` must be nonblank. The primary key is `companyId`, `sector`, `analysisType`, `provider`, `runAt`, and `windowDays`. It has an index on `runAt`.
 
 ### Candle table
 
-`market_candles` is a `STRICT, WITHOUT ROWID` table in the same database file. Its columns match the [`Candle`](../Shared/GlobalType.md#candle-types) fields. `sentiment_results` is unchanged.
+`market_candle_table` is a `STRICT, WITHOUT ROWID` table in the same database file. Its columns match the [`Candle`](../Shared/GlobalType.md#candle-types) fields. `company_sentiment_basic_result_table` is unchanged.
 
 | Column | Rule |
 | --- | --- |
@@ -53,7 +53,7 @@ The primary key is `companyId`, `interval`, `startAt`. There is no extra index. 
 
 Three tables in the same file. Columns match [`NewsItemStored`](../Shared/GlobalType.md#news-types) and [`CallLog`](../Shared/GlobalType.md#call-log-types).
 
-`news_items` is a `STRICT` table, one row per stored news item.
+`news_item_table` is a `STRICT` table, one row per stored news item.
 
 | Column | Rule |
 | --- | --- |
@@ -72,9 +72,9 @@ Three tables in the same file. Columns match [`NewsItemStored`](../Shared/Global
 | `fetchError` | `TEXT`, null unless the fetch failed. |
 | `collectedAt` | `TEXT NOT NULL`, UTC timestamp. |
 
-`news_item_companies` links an item to each company it mentions: `newsId` (`INTEGER NOT NULL`, refers to `news_items.id`) and `companyId` (`TEXT NOT NULL`). The primary key is `newsId`, `companyId`. It is `STRICT, WITHOUT ROWID`.
+`news_item_company_table` links an item to each company it mentions: `newsId` (`INTEGER NOT NULL`, refers to `news_item_table.id`) and `companyId` (`TEXT NOT NULL`). The primary key is `newsId`, `companyId`. It is `STRICT, WITHOUT ROWID`.
 
-`call_log` is a `STRICT` table, one row per call attempt.
+`call_log_table` is a `STRICT` table, one row per call attempt.
 
 | Column | Rule |
 | --- | --- |
@@ -86,11 +86,11 @@ Three tables in the same file. Columns match [`NewsItemStored`](../Shared/Global
 | `errorMessage` | `TEXT`, null unless the call failed. |
 | `details` | `TEXT NOT NULL`, a JSON object. |
 
-`call_log` has an index on `callType`, `runAt`. A repeated call gets its own row, so there is no uniqueness rule. [Communication](Communication.md#news-items-and-call-log) writes these tables.
+`call_log_table` has an index on `callType`, `runAt`. A repeated call gets its own row, so there is no uniqueness rule. [Communication](Communication.md#news-items-and-call-log) writes these tables.
 
 ### Daily news sentiment table
 
-`daily_news_sentiment` is a `STRICT, WITHOUT ROWID` table: one rating per company, UTC day, latest collection time of the articles read, and article count, made from the stored news. A day can therefore be rated several times. Columns match [`CompanySentimentNewsResult`](../Shared/GlobalType.md#daily-news-sentiment-types).
+`company_sentiment_news_result_table` is a `STRICT, WITHOUT ROWID` table: one rating per company, UTC day, latest collection time of the articles read, and article count, made from the stored news. A day can therefore be rated several times. Columns match [`CompanySentimentNewsResult`](../Shared/GlobalType.md#daily-news-sentiment-types).
 
 | Column | Rule |
 | --- | --- |
@@ -109,7 +109,7 @@ The primary key is `companyId`, `day`, `latestCollectedAt`, `articleCount`. [Com
 
 ### Schema version and upgrades
 
-SQLite's `user_version` records the schema version, currently 13. The initializer accepts a fresh file or any version from 2 to 13 and rejects other versions. An older file is upgraded in one transaction to the current schema without losing stored rows, except the derived data table (see version 13). Version 11 changed the key of `daily_news_sentiment`: a version 10 file has its old table dropped and replaced by the new, empty one (it held only trial rows); every other table is untouched. Version 13 drops the older data table (`global_analysis_rows`, or `analysis_rows`) and creates the empty `company_market_sentiment_data_table`; `npm run run:global-analysis` fills it again from the candles and sentiment results. Reinitializing a current file preserves the stored data.
+SQLite's `user_version` records the schema version, currently 14. Version 14 renamed the tables to end in `_table` and stores the analysis and call kinds as `company-sentiment-basic` and `company-news-collection`; the sentiment results and call log tables are rebuilt with every row copied. The initializer accepts a fresh file or any version from 2 to 14 and rejects other versions. An older file is upgraded in one transaction to the current schema without losing stored rows, except the derived data table (see version 13). Version 11 changed the key of `company_sentiment_news_result_table`: a version 10 file has its old table dropped and replaced by the new, empty one (it held only trial rows); every other table is untouched. Version 13 drops the older data table (`global_analysis_rows`, or `analysis_rows`) and creates the empty `company_market_sentiment_data_table`; `npm run run:global-analysis` fills it again from the candles and sentiment results. Reinitializing a current file preserves the stored data.
 
 ## Dependencies
 
@@ -122,7 +122,7 @@ Tests: [`InitializeLibrarium.test.ts`](../../../backend/Librarium/DatabaseInit/t
 
 - A fresh file creates every table.
 - Each older version from 2 to 9 upgrades to the current version with its rows kept.
-- A version 9 file gains `daily_news_sentiment`, whose rules reject a bad day, a blank rationale, a zero `articleCount`, a `latestCollectedAt` later than `runAt`, and a duplicate key; the same day with another latest collection time or count is accepted.
+- A version 9 file gains `company_sentiment_news_result_table`, whose rules reject a bad day, a blank rationale, a zero `articleCount`, a `latestCollectedAt` later than `runAt`, and a duplicate key; the same day with another latest collection time or count is accepted.
 - A version 10 file with an old-key table and a row ends with an empty new table and its other tables' rows intact.
 - A second initialization, including after an intervening write, keeps the data.
 - Each column rule rejects a bad row, including another `publishedPrecision`.

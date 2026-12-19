@@ -14,7 +14,7 @@ Each analysis call takes one prompt, one company, and one time window and return
 
 ## Logic and behavior
 
-1. Supply `sentiment` as the expected analysis type and ask for JSON with `sentiment`, `sourceCount`, and `rationale`. Ask for the date and year of each key development in the rationale.
+1. Supply `sentiment` as the prompt type and `company-sentiment-basic` as the analysis type, and ask for JSON with `sentiment`, `sourceCount`, and `rationale`. Ask for the date and year of each key development in the rationale.
 2. Pass `readSentimentAssessment` to validate the extracted JSON. It requires an allowed rating, a nonnegative whole-number source count, and a nonblank rationale. The model counts distinct original sources that materially informed the rating. Zero qualifying sources requires a neutral rating.
 3. Return the outcome from [`callDeepSeekResearch`](Helpers.md#run-one-deepseek-research-call), which owns the provider workflow, adds metadata, and reports a company-specific reason on failure.
 

@@ -9,14 +9,15 @@ Internal functions used by Auspex components to run DeepSeek web-search research
 
 ## Run one DeepSeek research call
 
-[`callDeepSeekResearch`](../../../backend/Auspex/Helpers/callDeepSeekResearch.ts) takes a `DeepSeekResearchInput` with six required fields.
+[`callDeepSeekResearch`](../../../backend/Auspex/Helpers/callDeepSeekResearch.ts) takes a `DeepSeekResearchInput` with seven required fields.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `promptId` | `string` | Prompt identifier checked against the company's sector eligibility and expected analysis type. |
 | `company` | `Company` | Company to research. |
 | `windowDays` | `number` | Positive whole number of days in the search window. |
-| `analysisType` | `string` literal | Expected analysis type, such as `sentiment`. |
+| `analysisType` | `string` literal | Kind written in the result, such as `company-sentiment-basic`. |
+| `promptType` | `string` | Prompt kind named in the identifier and header, such as `sentiment`. |
 | `responseFormat` | `string` | Analysis-specific instructions for the answer. |
 | `readAssessment` | `(answer: Record<string, unknown>) => TFields` | Validates the JSON object and returns the fields owned by the analysis. It throws for invalid fields. |
 

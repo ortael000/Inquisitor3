@@ -4,7 +4,7 @@ Ideas not yet designed or planned. Nothing here is validated or built, except wh
 
 ## Collect, then analyse (news database)
 
-**Status:** the collection step now exists (`npm run run:news`, tables `news_items` and `call_log` in the main database, with full text). The analysis step that reads the stored news is not built. News is stored in the main SQLite file, not in a separate one.
+**Status:** the collection step now exists (`npm run run:news`, tables `news_item_table` and `call_log_table` in the main database, with full text). The analysis step that reads the stored news is not built. News is stored in the main SQLite file, not in a separate one.
 
 **Idea:** split sentiment analysis into two separate steps.
 

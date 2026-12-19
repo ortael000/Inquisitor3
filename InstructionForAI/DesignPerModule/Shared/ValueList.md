@@ -16,7 +16,7 @@ The files take no runtime input and export constant data. Each company has a per
 | [`backend/Shared/ValueList/Companies.ts`](../../../backend/Shared/ValueList/Companies.ts) | `COMPANIES` | `ReadonlyArray<Company>` ([type inventory](GlobalType.md#company)). |
 | Same file | `isCompanyInSector` | Takes a required `Company` and `Sector` and returns a `boolean` for sentiment eligibility. |
 | [`backend/Shared/ValueList/Sectors.ts`](../../../backend/Shared/ValueList/Sectors.ts) | `SECTORS` | Read-only array of lowercase, hyphenated sector identifiers (`as const`). GlobalType derives `Sector` from this single source of sector values. |
-| [`backend/Shared/ValueList/CallTypes.ts`](../../../backend/Shared/ValueList/CallTypes.ts) | `CALL_TYPES`, `CallType` | Read-only list `["sentiment", "news"]` and the type derived from it. Add a value for each new kind of call. |
+| [`backend/Shared/ValueList/CallTypes.ts`](../../../backend/Shared/ValueList/CallTypes.ts) | `CALL_TYPES`, `CallType` | Read-only list `["company-sentiment-basic", "company-news-collection"]` and the type derived from it. Add a value for each new kind of call. |
 | [`backend/Shared/ValueList/SourceTypes.ts`](../../../backend/Shared/ValueList/SourceTypes.ts) | `SOURCE_TYPES`, `SourceType` | Read-only list of the 15 source kinds defined [below](#call-types-and-source-types). |
 | [`backend/Shared/ValueList/SentimentWindows.ts`](../../../backend/Shared/ValueList/SentimentWindows.ts) | `SENTIMENT_WINDOWS_DAYS` | Read-only tuple `[7]` in days (one 7-day window). |
 | [`backend/Shared/ValueList/ExchangeTimeZones.ts`](../../../backend/Shared/ValueList/ExchangeTimeZones.ts) | `EXCHANGE_TIME_ZONES` | `Readonly<Record<string, string>>` from each exchange code used in `COMPANIES` to its IANA time zone (see below). |
@@ -84,7 +84,7 @@ Every company has `yahooSymbol`, the symbol Yahoo Finance uses. U.S. listings (`
 
 ### Call types and source types
 
-`CALL_TYPES` lists the kinds of external call recorded in the [call log](GlobalType.md#call-log-types): `sentiment` and `news`. A new kind of call, such as one that searches a single social network, adds one value.
+`CALL_TYPES` lists the kinds of external call recorded in the [call log](GlobalType.md#call-log-types): `company-sentiment-basic` and `company-news-collection`. A new kind of call, such as one that searches a single social network, adds one value.
 
 `SOURCE_TYPES` classifies where a piece of information comes from, whatever the channel, so results can later be compared by source type to find the most useful or predictive ones. The platform (X, YouTube, and so on) is not stored: only the kind of source is. Each prompt's source table carries a "type" column using these values.
 

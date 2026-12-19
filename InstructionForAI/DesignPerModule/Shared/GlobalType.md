@@ -27,8 +27,8 @@ Defined in [CompanySentimentBasicResultTypes.ts](../../../backend/Shared/types/a
 | --- | --- | --- |
 | `companyId` | `string` | Permanent Inquisitor company identifier. |
 | `sector` | `Sector` | Sector targeted by the analysis and identified by the validated prompt. A company can have results in more than one sector. |
-| `analysisType` | `"sentiment"` | Identifies the kind of analysis. |
-| `promptId` | `string` | Nonblank identifier of the prompt used, in `<sector>.<analysisType>` form, for example `"nasdaq-ai.sentiment"`. |
+| `analysisType` | `"company-sentiment-basic"` | Identifies the kind of analysis. |
+| `promptId` | `string` | Nonblank identifier of the prompt used, in `<sector>.sentiment` form, for example `"nasdaq-ai.sentiment"`. |
 | `provider` | `string` | Provider identifier. The initial provider is `"deepseek"`. |
 | `model` | `string` | Nonblank name of the provider model that produced the assessment, for example `"deepseek-flash"`. |
 | `runAt` | `string` | UTC timestamp for the analysis run in `YYYY-MM-DDTHH:mm:ss.sssZ` format. |
