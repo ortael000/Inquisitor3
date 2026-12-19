@@ -1,5 +1,5 @@
 // Defines the company market sentiment data row (one 1h candle joined with daily volume, sentiment scores, and sector) and the sentiment scores.
-import type { Sentiment } from "../analysis-results/SentimentResultTypes.ts";
+import type { Sentiment } from "../analysis-results/CompanySentimentBasicResultTypes.ts";
 import type { Sector } from "../domain/SectorTypes.ts";
 
 /** The score of each sentiment rating, the single source for the SentimentScore type and Librarium's table rule. */

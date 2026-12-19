@@ -1,7 +1,7 @@
 // Collects the news about one company over a date range with a DeepSeek web search.
 import type { Company } from "../../Shared/types/domain/CompanyTypes.ts";
 import type { Sector } from "../../Shared/types/domain/SectorTypes.ts";
-import type { RawNewsItem } from "../../Shared/types/news/NewsTypes.ts";
+import type { NewsItemRaw } from "../../Shared/types/news/NewsTypes.ts";
 import type { RunFailure } from "../../Shared/types/workflows/RunResultTypes.ts";
 import { COMPANIES, isCompanyInSector } from "../../Shared/ValueList/Companies.ts";
 import { SOURCE_TYPES } from "../../Shared/ValueList/SourceTypes.ts";
@@ -34,10 +34,10 @@ function buildResponseFormat(sector: Sector): string {
 }
 
 export type NewsCallOutcome =
-  | { ok: true; items: RawNewsItem[]; rejectedTypeCount: number; runAt: string }
+  | { ok: true; items: NewsItemRaw[]; rejectedTypeCount: number; runAt: string }
   | { ok: false; failure: RunFailure };
 
-export async function callDeepSeekNews(
+export async function callCompanyNewsCollection(
   promptId: string,
   company: Company,
   dateFrom: string,

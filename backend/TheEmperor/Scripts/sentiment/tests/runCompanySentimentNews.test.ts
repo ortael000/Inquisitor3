@@ -8,9 +8,9 @@ import { join } from "node:path";
 import process from "node:process";
 import { DatabaseSync } from "node:sqlite";
 import { after, mock, test } from "node:test";
-import { saveNewsCollection } from "../../../../Librarium/Communication/NewsItems.ts";
+import { saveCompanyNewsCollection } from "../../../../Librarium/Communication/NewsItem.ts";
 import { initializeLibrarium } from "../../../../Librarium/DatabaseInit/InitializeLibrarium.ts";
-import type { NewNews } from "../../../../Shared/types/news/NewsTypes.ts";
+import type { NewsItemNew } from "../../../../Shared/types/news/NewsTypes.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "daily-news-script-test-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -18,14 +18,14 @@ process.env.DATA_DIR = folder;
 process.env.DEEPSEEK_API_KEY = "test-key";
 const databasePath = join(folder, "librarium.sqlite");
 
-const article = (name: string, publishedAt: string, companyIds: string[]): NewNews => ({
+const article = (name: string, publishedAt: string, companyIds: string[]): NewsItemNew => ({
   title: name, url: `https://example.com/${name}`, normalizedUrl: `https://example.com/${name}`, publishedAt,
   publishedPrecision: "minute", source: "Reuters", sourceType: "press", summaryEn: `Summary ${name}.`, language: "en",
   companyIds, sector: "nasdaq-it", queriedCompanyId: "nvidia", fullText: null, fetchStatus: "direct", fetchError: null,
   collectedAt: "2020-01-05T00:00:00.000Z",
 });
 initializeLibrarium(databasePath);
-saveNewsCollection(databasePath, [
+saveCompanyNewsCollection(databasePath, [
   article("a", "2020-01-01T10:00:00.000Z", ["nvidia", "amd"]),
   article("b", "2020-01-02T10:00:00.000Z", ["nvidia"]),
   article("c", "2020-01-03T10:00:00.000Z", ["unknown-company"]),
@@ -48,7 +48,7 @@ async function run(args: string[]): Promise<number> {
     choices: [{ finish_reason: "stop", message: { content: '{"score":2,"rationale":"Strong. Clear."}' } }],
   }));
   try {
-    await import(`../runDailyNewsSentiment.ts?run=${++runs}`);
+    await import(`../runCompanySentimentNews.ts?run=${++runs}`);
     return Number(process.exitCode ?? 0);
   } finally {
     process.argv = argv;
@@ -86,7 +86,7 @@ test("rates at most maxCompanyDays pending company-days, then the rest, skipping
 
 test("today's articles are rated by default, and not with --excludeToday", async () => {
   const now = new Date().toISOString();
-  saveNewsCollection(databasePath, [article("today", now, ["nvidia"])],
+  saveCompanyNewsCollection(databasePath, [article("today", now, ["nvidia"])],
     { runAt: "2020-01-05T00:00:00.000Z", callType: "news", companyId: "nvidia", sector: "nasdaq-it", ok: true, errorMessage: null, details: {} });
   const today = now.slice(0, 10);
   assert.equal(await run(["--excludeToday"]), 0);

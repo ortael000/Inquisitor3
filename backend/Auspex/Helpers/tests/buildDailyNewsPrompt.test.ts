@@ -1,19 +1,19 @@
 // Tests the daily news sentiment prompt text and its input checks.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { DailyNewsSentimentInput } from "../../../Shared/types/analysis-results/DailyNewsSentimentTypes.ts";
-import type { StoredNews } from "../../../Shared/types/news/NewsTypes.ts";
+import type { CompanySentimentNewsInput } from "../../../Shared/types/analysis-results/CompanySentimentNewsResultTypes.ts";
+import type { NewsItemStored } from "../../../Shared/types/news/NewsTypes.ts";
 import { MAX_ARTICLE_CHARS } from "../../../Shared/ValueList/DailyNewsLimits.ts";
 import { COMPANIES } from "../../../Shared/ValueList/Companies.ts";
 import { buildDailyNewsPrompt } from "../buildDailyNewsPrompt.ts";
 
-const article = (title: string, fullText: string | null): StoredNews => ({
+const article = (title: string, fullText: string | null): NewsItemStored => ({
   id: 1, title, url: `https://example.com/${title}`, normalizedUrl: `https://example.com/${title}`,
   publishedAt: "2026-12-15T09:00:00.000Z", publishedPrecision: "minute", source: "Reuters", sourceType: "press",
   summaryEn: `Summary of ${title}.`, language: "en", companyIds: ["nvidia"], sector: "nasdaq-it",
   queriedCompanyId: "nvidia", fullText, fetchStatus: "direct", fetchError: null, collectedAt: "2026-12-16T10:00:00.000Z",
 });
-const input: DailyNewsSentimentInput = {
+const input: CompanySentimentNewsInput = {
   company: COMPANIES.find(company => company.companyId === "nvidia")!,
   day: "2026-12-15",
   articles: [article("one", "Full text one."), article("two", null)],

@@ -1,5 +1,5 @@
 // Turns the publication date given by the provider into a UTC timestamp with its precision.
-import type { NewsPublishedPrecision } from "../../Shared/types/news/NewsTypes.ts";
+import type { NewsItemPublishedPrecision } from "../../Shared/types/news/NewsTypes.ts";
 import { isCalendarDate } from "./buildNewsPrompt.ts";
 
 // A date alone, or a date and time with a mandatory zone: Z or a numeric offset. Seconds are optional.
@@ -11,7 +11,7 @@ const dayTime = "T12:00:00.000Z";
 
 export interface PublishedAt {
   publishedAt: string;
-  publishedPrecision: NewsPublishedPrecision;
+  publishedPrecision: NewsItemPublishedPrecision;
 }
 
 /** Undefined for an unknown format, an impossible date or offset, or a date more than 24 hours ahead. */
@@ -22,7 +22,7 @@ export function readPublishedAt(value: unknown, now: number): PublishedAt | unde
   const [, date, , offsetHours, offsetMinutes] = match;
   if (offsetHours !== undefined && Number(offsetHours) * 60 + Number(offsetMinutes) > maxOffsetMinutes) return undefined;
 
-  const publishedPrecision: NewsPublishedPrecision = value === date ? "day" : "minute";
+  const publishedPrecision: NewsItemPublishedPrecision = value === date ? "day" : "minute";
   const time = Date.parse(publishedPrecision === "day" ? `${date}${dayTime}` : value);
   if (!Number.isFinite(time) || time > now + futureToleranceMs) return undefined;
   return { publishedAt: new Date(time).toISOString(), publishedPrecision };

@@ -1,7 +1,7 @@
 // Gets the full article text of one page, by a direct request first and by the DeepSeek Fetch API otherwise.
 import { Readability } from "@mozilla/readability";
 import { parseHTML } from "linkedom";
-import type { NewsFetchStatus } from "../../Shared/types/news/NewsTypes.ts";
+import type { NewsItemFetchStatus } from "../../Shared/types/news/NewsTypes.ts";
 import { isSafeUrl } from "./isSafeUrl.ts";
 import { postToDeepSeekFetch } from "./postToDeepSeekFetch.ts";
 import type { PublishedAt } from "./readPublishedAt.ts";
@@ -18,7 +18,7 @@ const userAgent =
 
 export interface FullTextResult {
   fullText: string | null;
-  fetchStatus: NewsFetchStatus;
+  fetchStatus: NewsItemFetchStatus;
   fetchError: string | null;
   /** Publication date declared by the page. Only set after a direct download. */
   published?: PublishedAt;
@@ -27,8 +27,8 @@ export interface FullTextResult {
 }
 
 class DirectFetchError extends Error {
-  readonly status: NewsFetchStatus;
-  constructor(status: NewsFetchStatus, message: string) {
+  readonly status: NewsItemFetchStatus;
+  constructor(status: NewsItemFetchStatus, message: string) {
     super(message);
     this.status = status;
   }
@@ -40,7 +40,7 @@ class UnsafeUrlError extends DirectFetchError {
   }
 }
 
-function statusFromHttp(code: number): NewsFetchStatus {
+function statusFromHttp(code: number): NewsItemFetchStatus {
   if (code === 401 || code === 402) return "paywall";
   if (code === 403 || code === 429) return "blocked";
   if (code === 404 || code === 410) return "not_found";
@@ -102,7 +102,7 @@ async function fetchDirect(url: string): Promise<{ text: string; published: Publ
   return { text, published };
 }
 
-function accepted(check: TextCheck, fetchStatus: NewsFetchStatus): FullTextResult | undefined {
+function accepted(check: TextCheck, fetchStatus: NewsItemFetchStatus): FullTextResult | undefined {
   if (check.text === null) return undefined;
   return {
     fullText: capText(check.text), fetchStatus, fetchError: null,
@@ -112,7 +112,7 @@ function accepted(check: TextCheck, fetchStatus: NewsFetchStatus): FullTextResul
 
 /** Never throws: a page that cannot be read gives a null text with the reason of the direct request. */
 export async function fetchFullText(url: string, item: { title: string; summaryEn: string; language: string }): Promise<FullTextResult> {
-  let status: NewsFetchStatus = "error";
+  let status: NewsItemFetchStatus = "error";
   let message: string;
   // The page's own date stays valid when its text is rejected.
   let pageDate: { published?: PublishedAt } = {};

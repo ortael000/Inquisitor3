@@ -1,5 +1,5 @@
 // Runs and validates a DeepSeek sentiment analysis for one company and search window.
-import { SENTIMENTS, type SentimentResult } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
+import { SENTIMENTS, type CompanySentimentBasicResult } from "../../Shared/types/analysis-results/CompanySentimentBasicResultTypes.ts";
 import type { Company } from "../../Shared/types/domain/CompanyTypes.ts";
 import type { RunFailure } from "../../Shared/types/workflows/RunResultTypes.ts";
 import { callDeepSeekResearch } from "../Helpers/callDeepSeekResearch.ts";
@@ -16,10 +16,10 @@ const responseFormat = [
 ].join("\n");
 
 type SentimentCallOutcome =
-  | { ok: true; result: SentimentResult }
+  | { ok: true; result: CompanySentimentBasicResult }
   | { ok: false; failure: RunFailure };
 
-function readSentimentAssessment(assessment: Record<string, unknown>): Pick<SentimentResult, "sentiment" | "sourceCount" | "rationale"> {
+function readSentimentAssessment(assessment: Record<string, unknown>): Pick<CompanySentimentBasicResult, "sentiment" | "sourceCount" | "rationale"> {
   const sentiment = SENTIMENTS.find(value => value === assessment.sentiment);
   const { sourceCount, rationale } = assessment;
   if (!sentiment) throw new Error("DeepSeek returned an invalid sentiment rating.");
@@ -35,7 +35,7 @@ function readSentimentAssessment(assessment: Record<string, unknown>): Pick<Sent
   return { sentiment, sourceCount, rationale };
 }
 
-export function callDeepSeekSentiment(
+export function callCompanySentimentBasic(
   promptId: string,
   company: Company,
   windowDays: number,

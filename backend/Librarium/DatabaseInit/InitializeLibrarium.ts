@@ -2,10 +2,10 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { SENTIMENTS } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
+import { SENTIMENTS } from "../../Shared/types/analysis-results/CompanySentimentBasicResultTypes.ts";
 import { SENTIMENT_SCORES } from "../../Shared/types/analysis-datasets/CompanyMarketSentimentDataRowTypes.ts";
 import { CANDLE_INTERVALS } from "../../Shared/types/domain/CandleTypes.ts";
-import { NEWS_FETCH_STATUSES, NEWS_PUBLISHED_PRECISIONS } from "../../Shared/types/news/NewsTypes.ts";
+import { NEWS_ITEM_FETCH_STATUSES, NEWS_ITEM_PUBLISHED_PRECISIONS } from "../../Shared/types/news/NewsTypes.ts";
 import { CALL_TYPES } from "../../Shared/ValueList/CallTypes.ts";
 import { SECTORS } from "../../Shared/ValueList/Sectors.ts";
 import { SOURCE_TYPES } from "../../Shared/ValueList/SourceTypes.ts";
@@ -53,7 +53,7 @@ const createCompanyMarketSentimentDataTable = `
 
 // Version 9 added the precision of the publication time. The default describes the rows that had only a date.
 const publishedPrecisionColumn =
-  `publishedPrecision TEXT NOT NULL DEFAULT 'day' CHECK (publishedPrecision IN (${quoteList(NEWS_PUBLISHED_PRECISIONS)}))`;
+  `publishedPrecision TEXT NOT NULL DEFAULT 'day' CHECK (publishedPrecision IN (${quoteList(NEWS_ITEM_PUBLISHED_PRECISIONS)}))`;
 
 // Version 8 adds the news items, their company links, and the log of external calls.
 const createNewsTables = `
@@ -70,7 +70,7 @@ const createNewsTables = `
     sector TEXT NOT NULL CHECK (sector IN (${quoteList(SECTORS)})),
     queriedCompanyId TEXT,
     fullText TEXT,
-    fetchStatus TEXT NOT NULL CHECK (fetchStatus IN (${quoteList(NEWS_FETCH_STATUSES)})),
+    fetchStatus TEXT NOT NULL CHECK (fetchStatus IN (${quoteList(NEWS_ITEM_FETCH_STATUSES)})),
     fetchError TEXT,
     collectedAt TEXT NOT NULL,
     ${publishedPrecisionColumn}

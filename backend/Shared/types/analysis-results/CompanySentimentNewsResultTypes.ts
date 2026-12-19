@@ -1,19 +1,19 @@
 // Defines the input and result of the daily news sentiment of one company.
 import type { Company } from "../domain/CompanyTypes.ts";
 import type { Sector } from "../domain/SectorTypes.ts";
-import type { StoredNews } from "../news/NewsTypes.ts";
-import type { Sentiment } from "./SentimentResultTypes.ts";
+import type { NewsItemStored } from "../news/NewsTypes.ts";
+import type { Sentiment } from "./CompanySentimentBasicResultTypes.ts";
 
 /** The company, the UTC day, and the stored articles of that day to rate. */
-export interface DailyNewsSentimentInput {
+export interface CompanySentimentNewsInput {
   company: Company;
   /** UTC day in YYYY-MM-DD format. */
   day: string;
-  articles: StoredNews[];
+  articles: NewsItemStored[];
 }
 
 /** The rating of one company for one UTC day, from its stored news. */
-export interface DailyNewsSentiment {
+export interface CompanySentimentNewsResult {
   companyId: string;
   sector: Sector;
   /** UTC day in YYYY-MM-DD format. */

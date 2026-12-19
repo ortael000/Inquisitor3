@@ -4,9 +4,9 @@ import fsPromises from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { env } from "node:process";
 import { after, mock, test } from "node:test";
-import type { DailyNewsSentimentInput } from "../../../Shared/types/analysis-results/DailyNewsSentimentTypes.ts";
+import type { CompanySentimentNewsInput } from "../../../Shared/types/analysis-results/CompanySentimentNewsResultTypes.ts";
 import { COMPANIES } from "../../../Shared/ValueList/Companies.ts";
-import { runDailyNewsSentimentBatch } from "../runDailyNewsSentimentBatch.ts";
+import { batchCompanySentimentNews } from "../batchCompanySentimentNews.ts";
 
 env.DEEPSEEK_API_KEY = "test-key";
 env.DEEPSEEK_GROUP_SIZE = "2";
@@ -23,7 +23,7 @@ after(() => {
   syncBuiltinESMExports();
 });
 
-const input = (companyId: string, day: string): DailyNewsSentimentInput => ({
+const input = (companyId: string, day: string): CompanySentimentNewsInput => ({
   company: COMPANIES.find(company => company.companyId === companyId)!,
   day,
   articles: [{
@@ -42,12 +42,12 @@ test("rates every company-day, and a failed one is logged and skipped", async ()
       choices: [{ finish_reason: "stop", message: { content: '{"score":-1,"rationale":"Weak. Cautious."}' } }],
     });
   });
-  const results = await runDailyNewsSentimentBatch([
+  const results = await batchCompanySentimentNews([
     input("nvidia", "2026-12-14"), input("amd", "2026-12-14"), input("nvidia", "2026-12-15"),
   ]);
   assert.deepEqual(results.map(result => [result.companyId, result.day, result.sentiment, result.articleCount]),
     [["nvidia", "2026-12-14", "pessimistic", 1], ["nvidia", "2026-12-15", "pessimistic", 1]]);
   assert.equal(errors.length, 1);
   assert.match(errors[0], /^amd, 2026-12-14 failed/);
-  assert.deepEqual(await runDailyNewsSentimentBatch([]), []);
+  assert.deepEqual(await batchCompanySentimentNews([]), []);
 });

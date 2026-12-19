@@ -6,13 +6,13 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import type { CompanyMarketSentimentDataRow } from "../../../Shared/types/analysis-datasets/CompanyMarketSentimentDataRowTypes.ts";
-import type { DailyNewsSentiment } from "../../../Shared/types/analysis-results/DailyNewsSentimentTypes.ts";
-import type { Sentiment, SentimentResult } from "../../../Shared/types/analysis-results/SentimentResultTypes.ts";
+import type { CompanySentimentNewsResult } from "../../../Shared/types/analysis-results/CompanySentimentNewsResultTypes.ts";
+import type { Sentiment, CompanySentimentBasicResult } from "../../../Shared/types/analysis-results/CompanySentimentBasicResultTypes.ts";
 import type { Candle } from "../../../Shared/types/domain/CandleTypes.ts";
 import type { Company } from "../../../Shared/types/domain/CompanyTypes.ts";
 import { initializeLibrarium } from "../../DatabaseInit/InitializeLibrarium.ts";
 import { buildCompanyMarketSentimentDataRows, findCompanyMarketSentimentDataRowGaps, findCompanyMarketSentimentDataRows, saveCompanyMarketSentimentDataRows } from "../CompanyMarketSentimentDataRow.ts";
-import { saveCandles } from "../MarketCandles.ts";
+import { saveMarketCandle } from "../MarketCandle.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "librarium-analysis-test-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -30,7 +30,7 @@ function daily(date: string, volume: number): Candle {
   return { ...hourly(`${date}T00:00:00.000Z`), interval: "1d", volume };
 }
 
-function run(runAt: string, sentiment: Sentiment, windowDays: number): SentimentResult {
+function run(runAt: string, sentiment: Sentiment, windowDays: number): CompanySentimentBasicResult {
   return {
     companyId: "nvidia", sector: "nasdaq-it", analysisType: "sentiment", promptId: "nasdaq-it.sentiment",
     provider: "deepseek", model: "deepseek-flash", runAt, windowDays, sentiment, sourceCount: 1, rationale: "Text.",
@@ -65,7 +65,7 @@ test("keeps candles before the first run with null, and a run at the exact end a
   assert.deepEqual(rows.map(row => row.sentimentBasic7d), [null, -2, -2]);
 });
 
-function news(runAt: string, sentiment: Sentiment, day = "2026-12-17"): DailyNewsSentiment {
+function news(runAt: string, sentiment: Sentiment, day = "2026-12-17"): CompanySentimentNewsResult {
   return {
     companyId: "nvidia", sector: "nasdaq-it", day, sentiment, rationale: "Text.", latestCollectedAt: runAt,
     articleCount: 1, provider: "deepseek", model: "deepseek-flash", runAt,
@@ -168,7 +168,7 @@ test("stores nothing when one row of the batch is invalid", () => {
 test("finds the gap: null for a new or incomplete company, the tail for a complete one, nothing without candles", () => {
   const path = newDatabase("gaps.sqlite");
   const candles = [hourly("2026-12-10T14:30:00.000Z"), hourly("2026-12-11T14:30:00.000Z"), hourly("2026-12-12T14:30:00.000Z")];
-  saveCandles(path, [...candles, { ...candles[0]!, companyId: "apple" }]);
+  saveMarketCandle(path, [...candles, { ...candles[0]!, companyId: "apple" }]);
   const ids = ["nvidia", "apple", "valeo"];
 
   assert.deepEqual(findCompanyMarketSentimentDataRowGaps(path, ids, 1), new Map([["nvidia", null], ["apple", null]]));
@@ -182,7 +182,7 @@ test("finds the gap: null for a new or incomplete company, the tail for a comple
   ]));
 
   // A new candle makes the counts differ, so the company is rebuilt.
-  saveCandles(path, [hourly("2026-12-10T15:30:00.000Z")]);
+  saveMarketCandle(path, [hourly("2026-12-10T15:30:00.000Z")]);
   assert.deepEqual(findCompanyMarketSentimentDataRowGaps(path, ["nvidia"], 1), new Map([["nvidia", null]]));
   assert.throws(() => findCompanyMarketSentimentDataRowGaps(path, ids, -1), RangeError);
 });

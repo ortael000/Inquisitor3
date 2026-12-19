@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, mock, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { findLastCandleTimes } from "../../../../Librarium/Communication/MarketCandles.ts";
+import { findMarketCandleLastTime } from "../../../../Librarium/Communication/MarketCandle.ts";
 import { COMPANIES } from "../../../../Shared/ValueList/Companies.ts";
 import { updateMarketData } from "../updateMarketData.ts";
 
@@ -62,8 +62,8 @@ test("first load has no start; the next run starts 5 days before the last candle
   let calls = fakeYahoo();
   assert.equal(await run(path), 0);
   assert.ok(periodStarts(calls).every(start => Math.abs(start - oldest()) < 60));
-  assert.equal(findLastCandleTimes(path, "1h").size, 2);
-  assert.equal(findLastCandleTimes(path, "1d").get("nvidia"), `${day}T00:00:00.000Z`);
+  assert.equal(findMarketCandleLastTime(path, "1h").size, 2);
+  assert.equal(findMarketCandleLastTime(path, "1d").get("nvidia"), `${day}T00:00:00.000Z`);
 
   calls = fakeYahoo();
   assert.equal(await run(path), 0);
@@ -80,7 +80,7 @@ test("a failed fetch is counted and the other company is still saved", async () 
   const path = join(folder, "fetch-failure.sqlite");
   fakeYahoo(["AAPL"]);
   assert.equal(await run(path), 2);
-  assert.deepEqual([...findLastCandleTimes(path, "1h").keys()], ["nvidia"]);
+  assert.deepEqual([...findMarketCandleLastTime(path, "1h").keys()], ["nvidia"]);
 });
 
 test("a failed save for one company does not block the other", async () => {
@@ -96,11 +96,11 @@ test("a failed save for one company does not block the other", async () => {
 
   fakeYahoo();
   assert.equal(await run(path), 2);
-  assert.deepEqual([...findLastCandleTimes(path, "1d").keys()], ["nvidia"]);
+  assert.deepEqual([...findMarketCandleLastTime(path, "1d").keys()], ["nvidia"]);
 });
 
 test("the command refuses bad options before any call and exits with code 1", () => {
-  const script = fileURLToPath(new URL("../runMarketDataUpdate.ts", import.meta.url));
+  const script = fileURLToPath(new URL("../runMarketCandle.ts", import.meta.url));
   for (const [args, message] of [
     [["--full"], /--full requires --company/],
     [["--company", "nobody"], /Unknown company "nobody".*nvidia/],

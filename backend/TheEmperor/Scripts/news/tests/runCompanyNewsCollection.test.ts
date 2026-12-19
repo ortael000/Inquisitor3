@@ -45,7 +45,7 @@ async function run(args: string[], deepSeekStatus = 200, failingCompany?: string
     });
   });
   try {
-    await import(`../runNewsCollection.ts?run=${++runs}`);
+    await import(`../runCompanyNewsCollection.ts?run=${++runs}`);
     return Number(process.exitCode ?? 0);
   } finally {
     process.argv = argv;

@@ -7,8 +7,8 @@ import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import type { Candle } from "../../../Shared/types/domain/CandleTypes.ts";
 import { initializeLibrarium } from "../../DatabaseInit/InitializeLibrarium.ts";
-import { findCandles, findLastCandleTimes, saveCandles } from "../MarketCandles.ts";
-import { findSentimentResults, saveSentimentResult } from "../SentimentResults.ts";
+import { findMarketCandle, findMarketCandleLastTime, saveMarketCandle } from "../MarketCandle.ts";
+import { findCompanySentimentBasicResult, saveCompanySentimentBasicResult } from "../CompanySentimentBasicResult.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "librarium-test-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -40,15 +40,15 @@ function query(path: string, sql: string): Record<string, unknown>[] {
 
 test("stores candles and reads them back unchanged", () => {
   const path = newDatabase("round-trip.sqlite");
-  saveCandles(path, [candle]);
+  saveMarketCandle(path, [candle]);
   assert.deepEqual(query(path, "SELECT * FROM market_candles"), [{ ...candle }]);
 });
 
 test("overwrites an existing candle and adds no duplicate", () => {
   const path = newDatabase("overwrite.sqlite");
-  saveCandles(path, [candle]);
-  saveCandles(path, [candle]);
-  saveCandles(path, [{ ...candle, close: 11.5, volume: 250 }]);
+  saveMarketCandle(path, [candle]);
+  saveMarketCandle(path, [candle]);
+  saveMarketCandle(path, [{ ...candle, close: 11.5, volume: 250 }]);
   assert.deepEqual(query(path, "SELECT close, volume FROM market_candles"), [{ close: 11.5, volume: 250 }]);
 });
 
@@ -59,30 +59,30 @@ test("stores nothing when one candle of the batch is invalid", () => {
   ];
   for (const changes of invalid) {
     const bad = { ...candle, startAt: "2026-12-10T15:30:00.000Z", ...changes };
-    assert.throws(() => saveCandles(path, [candle, bad]), JSON.stringify(changes));
+    assert.throws(() => saveMarketCandle(path, [candle, bad]), JSON.stringify(changes));
   }
   assert.deepEqual(query(path, "SELECT * FROM market_candles"), []);
-  saveCandles(path, []);
+  saveMarketCandle(path, []);
 });
 
 test("returns the newest time of each company for one interval", () => {
   const path = newDatabase("last-times.sqlite");
-  assert.equal(findLastCandleTimes(path, "1h").size, 0);
-  saveCandles(path, [
+  assert.equal(findMarketCandleLastTime(path, "1h").size, 0);
+  saveMarketCandle(path, [
     candle,
     { ...candle, startAt: "2026-12-11T14:30:00.000Z" },
     { ...candle, companyId: "apple" },
     { ...candle, companyId: "valeo", interval: "1d", startAt: "2026-12-09T00:00:00.000Z" },
   ]);
-  assert.deepEqual(findLastCandleTimes(path, "1h"), new Map([
+  assert.deepEqual(findMarketCandleLastTime(path, "1h"), new Map([
     ["apple", "2026-12-10T14:30:00.000Z"], ["nvidia", "2026-12-11T14:30:00.000Z"],
   ]));
-  assert.deepEqual(findLastCandleTimes(path, "1d"), new Map([["valeo", "2026-12-09T00:00:00.000Z"]]));
+  assert.deepEqual(findMarketCandleLastTime(path, "1d"), new Map([["valeo", "2026-12-09T00:00:00.000Z"]]));
 });
 
 test("a new file is version 13 and can be initialized again", () => {
   const path = newDatabase("fresh.sqlite");
-  saveCandles(path, [candle]);
+  saveMarketCandle(path, [candle]);
   initializeLibrarium(path);
   assert.deepEqual(query(path, "PRAGMA user_version"), [{ user_version: 13 }]);
   assert.equal(query(path, "SELECT * FROM market_candles").length, 1);
@@ -92,11 +92,11 @@ test("upgrades versions 2, 3, and 4 to version 13 and keeps the sentiment result
   for (const version of [2, 3, 4]) {
     // Build an old file: today's schema without the parts that version did not have.
     const path = newDatabase(`version-${version}.sqlite`);
-    saveSentimentResult(path, {
+    saveCompanySentimentBasicResult(path, [{
       companyId: "nvidia", sector: "nasdaq-it", analysisType: "sentiment", promptId: "nasdaq-it.sentiment",
       provider: "deepseek", model: "deepseek-flash", runAt: "2026-12-10T10:00:00.000Z", windowDays: 3,
       sentiment: "neutral", sourceCount: 1, rationale: "Nothing new.",
-    });
+    }]);
     query(path, "DROP TABLE company_market_sentiment_data_table");
     if (version < 4) query(path, "DROP TABLE market_candles");
     if (version === 2) query(path, "DROP INDEX sentiment_results_runAt");
@@ -104,10 +104,10 @@ test("upgrades versions 2, 3, and 4 to version 13 and keeps the sentiment result
     query(path, `PRAGMA user_version = ${version}`);
 
     initializeLibrarium(path);
-    saveCandles(path, [candle]);
+    saveMarketCandle(path, [candle]);
     assert.deepEqual(query(path, "PRAGMA user_version"), [{ user_version: 13 }]);
     assert.equal(query(path, "SELECT name FROM sqlite_master WHERE name = 'company_market_sentiment_data_table'").length, 1);
-    assert.equal(findSentimentResults(path, {}).length, 1);
+    assert.equal(findCompanySentimentBasicResult(path, {}).length, 1);
     assert.equal(query(path, "SELECT name FROM sqlite_master WHERE name = 'sentiment_results_runAt'").length, 1);
   }
 });
@@ -120,7 +120,7 @@ test("refuses an unknown schema version", () => {
 
 test("a version 4 file keeps its candles when it upgrades", () => {
   const path = newDatabase("version-4-candles.sqlite");
-  saveCandles(path, [candle]);
+  saveMarketCandle(path, [candle]);
   query(path, "DROP TABLE company_market_sentiment_data_table");
   dropNewsTables(path);
   query(path, "PRAGMA user_version = 4");
@@ -132,10 +132,10 @@ test("finds the candles of one company and interval from a start, oldest first",
   const path = newDatabase("find-candles.sqlite");
   const later = { ...candle, startAt: "2026-12-11T14:30:00.000Z" };
   const daily = { ...candle, interval: "1d" as const, startAt: "2026-12-10T00:00:00.000Z" };
-  saveCandles(path, [later, candle, { ...candle, companyId: "apple" }, daily]);
-  assert.deepEqual(findCandles(path, "nvidia", "1h"), [candle, later]);
-  assert.deepEqual(findCandles(path, "nvidia", "1h", later.startAt), [later]);
-  assert.deepEqual(findCandles(path, "nvidia", "1d"), [daily]);
-  assert.deepEqual(findCandles(path, "valeo", "1h"), []);
-  assert.throws(() => findCandles(path, "nvidia", "1h", "yesterday"), RangeError);
+  saveMarketCandle(path, [later, candle, { ...candle, companyId: "apple" }, daily]);
+  assert.deepEqual(findMarketCandle(path, "nvidia", "1h"), [candle, later]);
+  assert.deepEqual(findMarketCandle(path, "nvidia", "1h", later.startAt), [later]);
+  assert.deepEqual(findMarketCandle(path, "nvidia", "1d"), [daily]);
+  assert.deepEqual(findMarketCandle(path, "valeo", "1h"), []);
+  assert.throws(() => findMarketCandle(path, "nvidia", "1h", "yesterday"), RangeError);
 });

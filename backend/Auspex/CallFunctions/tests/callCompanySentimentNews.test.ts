@@ -4,11 +4,11 @@ import fsPromises from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { env } from "node:process";
 import { afterEach, mock, test } from "node:test";
-import type { DailyNewsSentimentInput } from "../../../Shared/types/analysis-results/DailyNewsSentimentTypes.ts";
+import type { CompanySentimentNewsInput } from "../../../Shared/types/analysis-results/CompanySentimentNewsResultTypes.ts";
 import { SECTORS } from "../../../Shared/ValueList/Sectors.ts";
 import { loadPromptBody } from "../../Helpers/loadPromptBody.ts";
 import { COMPANIES } from "../../../Shared/ValueList/Companies.ts";
-import { callDeepSeekDailyNews, readDailyNewsAssessment } from "../callDeepSeekDailyNews.ts";
+import { callCompanySentimentNews, readDailyNewsAssessment } from "../callCompanySentimentNews.ts";
 
 env.DEEPSEEK_API_KEY = "test-key";
 afterEach(() => {
@@ -27,7 +27,7 @@ function fakePromptFile(): void {
 }
 
 const nvidia = COMPANIES.find(company => company.companyId === "nvidia")!;
-const input: DailyNewsSentimentInput = {
+const input: CompanySentimentNewsInput = {
   company: nvidia, day: "2026-12-15",
   articles: [{
     id: 1, title: "T", url: "https://example.com/a", normalizedUrl: "https://example.com/a",
@@ -62,7 +62,7 @@ test("sends the articles without web search and returns the rating", async () =>
     sent = JSON.parse(String(init.body)) as Record<string, unknown>;
     return reply('{"score":1,"rationale":"Positive. Clear."}');
   });
-  const outcome = await callDeepSeekDailyNews(input);
+  const outcome = await callCompanySentimentNews(input);
   assert.ok(outcome.ok);
   assert.equal("tools" in sent, false);
   const prompt = (sent.messages as { content: string }[])[0].content;
@@ -78,7 +78,7 @@ test("sends the articles without web search and returns the rating", async () =>
 test("returns a failure for a bad score, and for a missing sector prompt", async () => {
   fakePromptFile();
   mock.method(globalThis, "fetch", async () => reply('{"score":5,"rationale":"x"}'));
-  const outcome = await callDeepSeekDailyNews(input);
+  const outcome = await callCompanySentimentNews(input);
   assert.ok(!outcome.ok);
   assert.deepEqual(outcome.failure, { companyId: "nvidia", reason: "DeepSeek returned an invalid score." });
 
@@ -87,7 +87,7 @@ test("returns a failure for a bad score, and for a missing sector prompt", async
   mock.method(fsPromises, "readFile", async () => { throw new Error("missing"); });
   syncBuiltinESMExports();
   const fetchSpy = mock.method(globalThis, "fetch", async () => reply("{}"));
-  const missing = await callDeepSeekDailyNews(input);
+  const missing = await callCompanySentimentNews(input);
   assert.ok(!missing.ok);
   assert.match(missing.failure.reason, /could not be read/);
   assert.equal(fetchSpy.mock.callCount(), 0);

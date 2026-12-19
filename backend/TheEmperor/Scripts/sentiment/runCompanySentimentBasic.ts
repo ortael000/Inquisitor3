@@ -1,7 +1,7 @@
 // Runs sentiment research for the sector named by --sector and saves the results to Librarium.
 import { parseArgs } from "node:util";
-import { runSentimentBatch } from "../../../Auspex/index.ts";
-import { saveSentimentResults } from "../../../Librarium/Communication/SentimentResults.ts";
+import { batchCompanySentimentBasic } from "../../../Auspex/index.ts";
+import { saveCompanySentimentBasicResult } from "../../../Librarium/Communication/CompanySentimentBasicResult.ts";
 import { SECTORS } from "../../../Shared/ValueList/Sectors.ts";
 import { runAndSaveAnalysis } from "./runAndSaveAnalysis.ts";
 
@@ -10,8 +10,8 @@ try {
   const sector = SECTORS.find(value => value === values.sector);
   if (!sector) throw new Error(`Provide --sector as one of: ${SECTORS.join(", ")}.`);
   const processedCount = await runAndSaveAnalysis({
-    run: () => runSentimentBatch(sector),
-    save: saveSentimentResults,
+    run: () => batchCompanySentimentBasic(sector),
+    save: saveCompanySentimentBasicResult,
   });
   console.log(`${sector} sentiment complete. ${processedCount} results processed.`);
 } catch (error) {

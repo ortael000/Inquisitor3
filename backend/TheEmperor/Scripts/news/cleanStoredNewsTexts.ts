@@ -1,16 +1,16 @@
 // Applies the full-text rules to the stored news: lists the decisions, and writes them only with --apply.
 import { parseArgs } from "node:util";
 import { validateFullText } from "../../../Auspex/index.ts";
-import { readNewsTexts, updateNewsTexts, type NewsTextUpdate } from "../../../Librarium/Communication/NewsItems.ts";
+import { readNewsItemText, updateNewsItemText, type NewsItemTextUpdate } from "../../../Librarium/Communication/NewsItem.ts";
 import { getDatabasePath } from "../../Config/emperorConfig.ts";
 
 try {
   const { values } = parseArgs({ options: { apply: { type: "boolean" } } });
   const databasePath = getDatabasePath();
-  const updates: NewsTextUpdate[] = [];
+  const updates: NewsItemTextUpdate[] = [];
   const totals = { kept: 0, cleaned: 0, rejected: 0, flagged: 0 };
 
-  for (const row of readNewsTexts(databasePath)) {
+  for (const row of readNewsItemText(databasePath)) {
     const check = validateFullText(row.fullText, row);
     let decision: string;
     if (check.text === null) {
@@ -32,7 +32,7 @@ try {
     console.log([row.id, row.queriedCompanyId ?? "-", row.source, row.url, row.fullText.length, decision].join(" | "));
   }
 
-  if (values.apply) updateNewsTexts(databasePath, updates);
+  if (values.apply) updateNewsItemText(databasePath, updates);
   console.log(`Totals: ${totals.kept} kept, ${totals.cleaned} cleaned, ${totals.rejected} rejected ` +
     `(${totals.flagged} flagged among the kept or cleaned).`);
   console.log(values.apply

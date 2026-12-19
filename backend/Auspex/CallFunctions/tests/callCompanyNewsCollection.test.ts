@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { env } from "node:process";
 import { afterEach, mock, test } from "node:test";
 import { COMPANIES } from "../../../Shared/ValueList/Companies.ts";
-import { callDeepSeekNews } from "../callDeepSeekNews.ts";
+import { callCompanyNewsCollection } from "../callCompanyNewsCollection.ts";
 
 env.DEEPSEEK_API_KEY = "test-key";
 afterEach(() => mock.restoreAll());
@@ -28,7 +28,7 @@ test("sends the bounds and format and links the queried company to every item", 
       }],
     });
   });
-  const outcome = await callDeepSeekNews("nasdaq-it.news", nvidia, "2026-12-14", "2026-12-16");
+  const outcome = await callCompanyNewsCollection("nasdaq-it.news", nvidia, "2026-12-14", "2026-12-16");
   assert.ok(outcome.ok);
   assert.deepEqual(outcome.items[0].companyIds, ["amd", "nvidia"]);
   assert.equal(outcome.rejectedTypeCount, 0);
@@ -39,7 +39,7 @@ test("sends the bounds and format and links the queried company to every item", 
 
 test("returns the company and the reason on failure", async () => {
   mock.method(globalThis, "fetch", async () => new Response("", { status: 401 }));
-  const outcome = await callDeepSeekNews("nasdaq-it.news", nvidia, "2026-12-14", "2026-12-16");
+  const outcome = await callCompanyNewsCollection("nasdaq-it.news", nvidia, "2026-12-14", "2026-12-16");
   assert.ok(!outcome.ok);
   assert.equal(outcome.failure.companyId, "nvidia");
   assert.match(outcome.failure.reason, /HTTP 401/);

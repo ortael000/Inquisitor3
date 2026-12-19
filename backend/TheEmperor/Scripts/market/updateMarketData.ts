@@ -1,6 +1,6 @@
 // Updates the stored candles: reads where each company stopped, fetches what is newer, and saves it.
-import { fetchCandleBatch } from "../../../AdeptusFinanciorum/index.ts";
-import { findLastCandleTimes, saveCandles } from "../../../Librarium/Communication/MarketCandles.ts";
+import { batchMarketCandle } from "../../../AdeptusFinanciorum/index.ts";
+import { findMarketCandleLastTime, saveMarketCandle } from "../../../Librarium/Communication/MarketCandle.ts";
 import { initializeLibrarium } from "../../../Librarium/DatabaseInit/InitializeLibrarium.ts";
 import { CANDLE_INTERVALS, type Candle, type CandleRequest } from "../../../Shared/types/domain/CandleTypes.ts";
 import type { Company } from "../../../Shared/types/domain/CompanyTypes.ts";
@@ -23,14 +23,14 @@ export async function updateMarketData(
   let failureCount = 0;
 
   for (const interval of CANDLE_INTERVALS) {
-    const lastTimes = full ? new Map<string, string>() : findLastCandleTimes(databasePath, interval);
+    const lastTimes = full ? new Map<string, string>() : findMarketCandleLastTime(databasePath, interval);
     const requests = companies.map((company): CandleRequest => {
       const lastTime = lastTimes.get(company.companyId);
       // No stored candle: leave "from" out to get the whole history.
       if (lastTime === undefined) return { company, interval };
       return { company, interval, from: new Date(Date.parse(lastTime) - overlapMs).toISOString() };
     });
-    const { results, failures } = await fetchCandleBatch(requests);
+    const { results, failures } = await batchMarketCandle(requests);
 
     const candlesByCompany = new Map<string, Candle[]>();
     for (const candle of results) {
@@ -42,7 +42,7 @@ export async function updateMarketData(
     let savedCount = 0;
     for (const [companyId, candles] of candlesByCompany) {
       try {
-        saveCandles(databasePath, candles);
+        saveMarketCandle(databasePath, candles);
         savedCount += candles.length;
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);

@@ -8,7 +8,7 @@ import { readYahooChart } from "../Helpers/readYahooChart.ts";
 const historyMs = 727 * 24 * 60 * 60 * 1000;
 const yahooFinance = new YahooFinance({ suppressNotices: ["yahooSurvey"] });
 
-export async function fetchYahooCandles(request: CandleRequest, now: Date): Promise<Candle[]> {
+export async function fetchMarketCandle(request: CandleRequest, now: Date): Promise<Candle[]> {
   const { company, interval, from } = request;
   if (from !== undefined && !isUtcTimestamp(from)) throw new RangeError(`Invalid start time: ${from}.`);
   const earliest = new Date(now.getTime() - historyMs);

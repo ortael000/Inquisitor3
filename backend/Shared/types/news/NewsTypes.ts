@@ -3,7 +3,7 @@ import type { SourceType } from "../../ValueList/SourceTypes.ts";
 import type { Sector } from "../domain/SectorTypes.ts";
 
 /** How the full text of a news item was obtained, or why it was not. */
-export const NEWS_FETCH_STATUSES = [
+export const NEWS_ITEM_FETCH_STATUSES = [
   "direct",
   "deepseek_fetch",
   "paywall",
@@ -12,21 +12,21 @@ export const NEWS_FETCH_STATUSES = [
   "error",
 ] as const;
 
-export type NewsFetchStatus = (typeof NEWS_FETCH_STATUSES)[number];
+export type NewsItemFetchStatus = (typeof NEWS_ITEM_FETCH_STATUSES)[number];
 
 /** How exact a publication time is: to the minute, or only the day (then stored at 12:00 UTC). */
-export const NEWS_PUBLISHED_PRECISIONS = ["minute", "day"] as const;
+export const NEWS_ITEM_PUBLISHED_PRECISIONS = ["minute", "day"] as const;
 
-export type NewsPublishedPrecision = (typeof NEWS_PUBLISHED_PRECISIONS)[number];
+export type NewsItemPublishedPrecision = (typeof NEWS_ITEM_PUBLISHED_PRECISIONS)[number];
 
 /** One news item read from the provider answer, with its publication time in UTC. */
-export interface RawNewsItem {
+export interface NewsItemRaw {
   title: string;
   /** URL as given by the provider, not yet normalised. */
   url: string;
   /** UTC publication timestamp in Date.toISOString() format. */
   publishedAt: string;
-  publishedPrecision: NewsPublishedPrecision;
+  publishedPrecision: NewsItemPublishedPrecision;
   /** Name of the outlet or author. */
   source: string;
   sourceType: SourceType;
@@ -41,7 +41,7 @@ export interface RawNewsItem {
 }
 
 /** One validated and stored news item. */
-export interface StoredNews extends Omit<RawNewsItem, "companyIds"> {
+export interface NewsItemStored extends Omit<NewsItemRaw, "companyIds"> {
   id: number;
   /** URL without utm_* parameters and #fragment. Unique in storage. */
   normalizedUrl: string;
@@ -51,7 +51,7 @@ export interface StoredNews extends Omit<RawNewsItem, "companyIds"> {
   queriedCompanyId: string | null;
   /** Full article text. Null when it could not be fetched. */
   fullText: string | null;
-  fetchStatus: NewsFetchStatus;
+  fetchStatus: NewsItemFetchStatus;
   /** Error message when the fetch failed. Null otherwise. */
   fetchError: string | null;
   /** UTC timestamp of the collection in Date.toISOString() format. */
@@ -59,7 +59,7 @@ export interface StoredNews extends Omit<RawNewsItem, "companyIds"> {
 }
 
 /** Counters stored in the call log `details` of a news call. */
-export interface NewsCallDetails {
+export interface CompanyNewsCollectionCallDetails {
   dateFrom: string;
   dateTo: string;
   receivedCount: number;
@@ -76,23 +76,23 @@ export interface NewsCallDetails {
 }
 
 /** A validated item whose date is inside the searched range and whose URL has been normalised. */
-export interface CleanNewsItem extends RawNewsItem {
+export interface NewsItemClean extends NewsItemRaw {
   /** URL without utm_* parameters and #fragment. */
   normalizedUrl: string;
 }
 
 /** One item ready to store: a stored news item before storage assigns its id. */
-export type NewNews = Omit<StoredNews, "id">;
+export type NewsItemNew = Omit<NewsItemStored, "id">;
 
 /** The outcome of the news collection for one company. */
-export interface NewsCollection {
+export interface CompanyNewsCollectionResult {
   companyId: string;
   sector: Sector;
   ok: boolean;
   /** Error message when the collection failed. Null otherwise. */
   errorMessage: string | null;
-  items: NewNews[];
-  details: NewsCallDetails;
+  items: NewsItemNew[];
+  details: CompanyNewsCollectionCallDetails;
   /** The doubtful texts counted in details.textFlaggedCount. */
   flaggedTexts: { url: string; overlap: number }[];
   /** UTC timestamp of the provider call in Date.toISOString() format. */

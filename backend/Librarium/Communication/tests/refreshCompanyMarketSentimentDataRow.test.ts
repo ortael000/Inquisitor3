@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
-import type { Sentiment } from "../../../Shared/types/analysis-results/SentimentResultTypes.ts";
+import type { Sentiment } from "../../../Shared/types/analysis-results/CompanySentimentBasicResultTypes.ts";
 import type { Candle } from "../../../Shared/types/domain/CandleTypes.ts";
 import type { Company } from "../../../Shared/types/domain/CompanyTypes.ts";
 import { initializeLibrarium } from "../../DatabaseInit/InitializeLibrarium.ts";
-import { saveDailyNewsSentiments } from "../DailyNewsSentiment.ts";
-import { saveCandles } from "../MarketCandles.ts";
+import { saveCompanySentimentNewsResult } from "../CompanySentimentNewsResult.ts";
+import { saveMarketCandle } from "../MarketCandle.ts";
 import { refreshCompanyMarketSentimentDataRows } from "../refreshCompanyMarketSentimentDataRow.ts";
-import { saveSentimentResult } from "../SentimentResults.ts";
+import { saveCompanySentimentBasicResult } from "../CompanySentimentBasicResult.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "librarium-refresh-test-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -35,15 +35,15 @@ const hourlyCandles = (companyId: string): Candle[] =>
 function setup(name: string): string {
   const path = join(folder, name);
   initializeLibrarium(path);
-  saveCandles(path, [...hourlyCandles("nvidia"), ...hourlyCandles("apple"), candle("nvidia", `${days[0]}T00:00:00.000Z`, 5_000, "1d")]);
+  saveMarketCandle(path, [...hourlyCandles("nvidia"), ...hourlyCandles("apple"), candle("nvidia", `${days[0]}T00:00:00.000Z`, 5_000, "1d")]);
   return path;
 }
 
 function addRun(path: string, runAt: string, sentiment: Sentiment, windowDays = 7, companyId = "nvidia"): void {
-  saveSentimentResult(path, {
+  saveCompanySentimentBasicResult(path, [{
     companyId, sector: "nasdaq-it", analysisType: "sentiment", promptId: "nasdaq-it.sentiment", provider: "deepseek",
     model: "deepseek-flash", runAt, windowDays, sentiment, sourceCount: 1, rationale: "Text.",
-  });
+  }]);
 }
 
 function rows(path: string, companyId = "nvidia"): Record<string, unknown>[] {
@@ -103,8 +103,8 @@ test("a new run changes only the candles from its time on, the earlier ones keep
 test("a revised candle volume inside the tail is corrected", () => {
   const path = setup("revised.sqlite");
   refreshCompanyMarketSentimentDataRows(path, options);
-  saveCandles(path, [candle("nvidia", "2026-12-12T15:30:00.000Z", 777)]);
-  saveCandles(path, [candle("nvidia", "2026-12-12T00:00:00.000Z", 4_000, "1d")]);
+  saveMarketCandle(path, [candle("nvidia", "2026-12-12T15:30:00.000Z", 777)]);
+  saveMarketCandle(path, [candle("nvidia", "2026-12-12T00:00:00.000Z", 4_000, "1d")]);
   refreshCompanyMarketSentimentDataRows(path, options);
   const last = rows(path).at(-1);
   assert.equal(last?.volume, 777);
@@ -115,7 +115,7 @@ test("a new candle is added and a missing row triggers a rebuild of that company
   const path = setup("rebuild.sqlite");
   refreshCompanyMarketSentimentDataRows(path, options);
   change(path, "DELETE FROM company_market_sentiment_data_table WHERE companyId = 'nvidia' AND startAt = '2026-12-02T14:30:00.000Z'");
-  saveCandles(path, [candle("nvidia", "2026-12-13T14:30:00.000Z")]);
+  saveMarketCandle(path, [candle("nvidia", "2026-12-13T14:30:00.000Z")]);
   refreshCompanyMarketSentimentDataRows(path, options);
   assert.equal(rows(path).length, 25);
   assert.equal(rows(path, "apple").length, 24);
@@ -132,7 +132,7 @@ test("full rebuilds history that the tail would not reach, such as a backfilled 
 });
 
 function addNews(path: string, runAt: string, sentiment: Sentiment, day: string): void {
-  saveDailyNewsSentiments(path, [{
+  saveCompanySentimentNewsResult(path, [{
     companyId: "nvidia", sector: "nasdaq-it", day, sentiment, rationale: "Text.", latestCollectedAt: runAt,
     articleCount: 1, provider: "deepseek", model: "deepseek-flash", runAt,
   }]);

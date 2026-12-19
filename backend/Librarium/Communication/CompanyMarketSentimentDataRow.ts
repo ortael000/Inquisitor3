@@ -3,8 +3,8 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { tradingDate } from "../../Shared/Helpers/tradingDate.ts";
 import { isPositiveWholeNumber, isUtcTimestamp } from "../../Shared/Helpers/valueChecks.ts";
 import { SENTIMENT_SCORES, type CompanyMarketSentimentDataRow, type CompanyMarketSentimentDataRowFilters, type SentimentScore } from "../../Shared/types/analysis-datasets/CompanyMarketSentimentDataRowTypes.ts";
-import type { DailyNewsSentiment } from "../../Shared/types/analysis-results/DailyNewsSentimentTypes.ts";
-import type { Sentiment, SentimentResult } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
+import type { CompanySentimentNewsResult } from "../../Shared/types/analysis-results/CompanySentimentNewsResultTypes.ts";
+import type { Sentiment, CompanySentimentBasicResult } from "../../Shared/types/analysis-results/CompanySentimentBasicResultTypes.ts";
 import type { Candle } from "../../Shared/types/domain/CandleTypes.ts";
 import type { Company } from "../../Shared/types/domain/CompanyTypes.ts";
 import { SECTORS } from "../../Shared/ValueList/Sectors.ts";
@@ -20,9 +20,9 @@ export interface BuildCompanyMarketSentimentDataRowsInput {
   /** The 1d candles that can supply the daily volume. */
   dailyCandles: readonly Candle[];
   /** Sentiment results of the company for the 7-day window, in any order. */
-  sentimentsBasic7d: readonly SentimentResult[];
+  sentimentsBasic7d: readonly CompanySentimentBasicResult[];
   /** Daily news sentiment ratings of the company, of any day, in any order. */
-  sentimentsNews1d: readonly DailyNewsSentiment[];
+  sentimentsNews1d: readonly CompanySentimentNewsResult[];
 }
 
 interface ScoredRun {

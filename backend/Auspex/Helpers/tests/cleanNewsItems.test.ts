@@ -1,10 +1,10 @@
 // Tests date filtering, URL checks, URL normalisation, and duplicate merging of news items.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { RawNewsItem } from "../../../Shared/types/news/NewsTypes.ts";
+import type { NewsItemRaw } from "../../../Shared/types/news/NewsTypes.ts";
 import { cleanNewsItems } from "../cleanNewsItems.ts";
 
-const item: RawNewsItem = {
+const item: NewsItemRaw = {
   title: "Title", url: "https://example.com/a", publishedAt: "2026-12-15T12:00:00.000Z", publishedPrecision: "day", source: "Reuters", sourceType: "press",
   summaryEn: "Summary.", language: "en", companyIds: ["nvidia"], sector: "nasdaq-ai",
 };

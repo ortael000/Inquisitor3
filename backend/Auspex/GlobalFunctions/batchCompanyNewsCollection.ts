@@ -1,7 +1,7 @@
 // Collects news and their full text for several companies, a few companies at a time.
 import type { Company } from "../../Shared/types/domain/CompanyTypes.ts";
-import type { CleanNewsItem, NewNews, NewsCallDetails, NewsCollection } from "../../Shared/types/news/NewsTypes.ts";
-import { callDeepSeekNews } from "../CallFunctions/callDeepSeekNews.ts";
+import type { NewsItemClean, NewsItemNew, CompanyNewsCollectionCallDetails, CompanyNewsCollectionResult } from "../../Shared/types/news/NewsTypes.ts";
+import { callCompanyNewsCollection } from "../CallFunctions/callCompanyNewsCollection.ts";
 import { getDeepSeekGroupSize } from "../EnvVariable/deepSeekConfig.ts";
 import { assertDateRange } from "../Helpers/buildNewsPrompt.ts";
 import { cleanNewsItems } from "../Helpers/cleanNewsItems.ts";
@@ -20,12 +20,12 @@ function datesDisagree(given: PublishedAt, page: PublishedAt): boolean {
 }
 
 async function addFullText(
-  items: readonly CleanNewsItem[],
+  items: readonly NewsItemClean[],
   queriedCompanyId: string,
   collectedAt: string,
-): Promise<{ items: NewNews[]; dateMismatchCount: number; flaggedTexts: NewsCollection["flaggedTexts"] }> {
-  const stored: NewNews[] = [];
-  const flaggedTexts: NewsCollection["flaggedTexts"] = [];
+): Promise<{ items: NewsItemNew[]; dateMismatchCount: number; flaggedTexts: CompanyNewsCollectionResult["flaggedTexts"] }> {
+  const stored: NewsItemNew[] = [];
+  const flaggedTexts: CompanyNewsCollectionResult["flaggedTexts"] = [];
   let dateMismatchCount = 0;
   for (let start = 0; start < items.length; start += parallelFetches) {
     const group = items.slice(start, start + parallelFetches);
@@ -40,18 +40,18 @@ async function addFullText(
   return { items: stored, dateMismatchCount, flaggedTexts };
 }
 
-async function collectCompanyNews(company: Company, dateFrom: string, dateTo: string): Promise<NewsCollection> {
+async function collectCompanyNews(company: Company, dateFrom: string, dateTo: string): Promise<CompanyNewsCollectionResult> {
   const { companyId, sector } = company;
-  const details: NewsCallDetails = {
+  const details: CompanyNewsCollectionCallDetails = {
     dateFrom, dateTo, receivedCount: 0, rejectedTypeCount: 0, rejectedDateCount: 0, rejectedUrlCount: 0,
     duplicateCount: 0, insertedCount: 0, fullTextMissingCount: 0, dateMismatchCount: 0,
     textFlaggedCount: 0,
   };
   const startedAt = new Date().toISOString();
-  const failed = (errorMessage: string): NewsCollection =>
+  const failed = (errorMessage: string): CompanyNewsCollectionResult =>
     ({ companyId, sector, ok: false, errorMessage, items: [], details, flaggedTexts: [], runAt: startedAt });
   try {
-    const outcome = await callDeepSeekNews(`${sector}.news`, company, dateFrom, dateTo);
+    const outcome = await callCompanyNewsCollection(`${sector}.news`, company, dateFrom, dateTo);
     if (!outcome.ok) return failed(outcome.failure.reason);
 
     const cleaned = cleanNewsItems(outcome.items, dateFrom, dateTo);
@@ -86,15 +86,15 @@ async function collectCompanyNews(company: Company, dateFrom: string, dateTo: st
  * Collects each company; a failed one does not stop the others. With onCollection, each collection is handed over as
  * soon as its company is done and the returned list is empty. Without it, one collection per company is returned.
  */
-export async function runNewsBatch(
+export async function batchCompanyNewsCollection(
   companies: readonly Company[],
   dateFrom: string,
   dateTo: string,
-  onCollection?: (collection: NewsCollection) => void | Promise<void>,
-): Promise<NewsCollection[]> {
+  onCollection?: (collection: CompanyNewsCollectionResult) => void | Promise<void>,
+): Promise<CompanyNewsCollectionResult[]> {
   assertDateRange(dateFrom, dateTo);
   const groupSize = getDeepSeekGroupSize();
-  const collections: NewsCollection[] = [];
+  const collections: CompanyNewsCollectionResult[] = [];
   for (let start = 0; start < companies.length; start += groupSize) {
     const group = companies.slice(start, start + groupSize);
     await Promise.all(group.map(async (company, index) => {

@@ -1,7 +1,7 @@
 // Finds the company-days of stored news that still need a sentiment rating, and saves and reads the ratings.
 import { DatabaseSync } from "node:sqlite";
-import type { DailyNewsSentiment } from "../../Shared/types/analysis-results/DailyNewsSentimentTypes.ts";
-import type { StoredNews } from "../../Shared/types/news/NewsTypes.ts";
+import type { CompanySentimentNewsResult } from "../../Shared/types/analysis-results/CompanySentimentNewsResultTypes.ts";
+import type { NewsItemStored } from "../../Shared/types/news/NewsTypes.ts";
 import { latestTimestamp } from "../../Shared/Helpers/latestTimestamp.ts";
 import { isPositiveWholeNumber, isUtcTimestamp } from "../../Shared/Helpers/valueChecks.ts";
 import { MAX_ARTICLES_PER_DAY } from "../../Shared/ValueList/DailyNewsLimits.ts";
@@ -10,10 +10,10 @@ const busyTimeoutMs = 5_000;
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A company and UTC day with the articles to rate, most recent first. */
-export interface PendingDailyNews {
+export interface CompanySentimentNewsPending {
   companyId: string;
   day: string;
-  articles: StoredNews[];
+  articles: NewsItemStored[];
 }
 
 /**
@@ -22,11 +22,11 @@ export interface PendingDailyNews {
  * Each keeps its `maxArticles` most recent articles. It is returned only when no stored rating for that company and day
  * has the same latest collection time and article count as the articles kept.
  */
-export function findDailyNewsToAnalyse(
+export function findCompanySentimentNewsPending(
   databasePath: string,
   today: string,
   { maxArticles = MAX_ARTICLES_PER_DAY, includeToday = true }: { maxArticles?: number; includeToday?: boolean } = {},
-): PendingDailyNews[] {
+): CompanySentimentNewsPending[] {
   if (!dayPattern.test(today)) throw new RangeError("Expected today as a UTC date in YYYY-MM-DD format.");
   if (!isPositiveWholeNumber(maxArticles)) throw new RangeError("The article limit must be a positive whole number.");
 
@@ -72,7 +72,7 @@ export function findDailyNewsToAnalyse(
         articles: ids.map(id => ({
           ...findItem.get(id),
           companyIds: findLinks.all(id).map(link => link.companyId),
-        }) as unknown as StoredNews),
+        }) as unknown as NewsItemStored),
       }));
   } finally {
     database.close();
@@ -83,7 +83,7 @@ export function findDailyNewsToAnalyse(
 export function findCompanySentimentNewsResults(
   databasePath: string,
   { companyId, from, to, limit }: { companyId: string; from?: string; to?: string; limit?: number },
-): DailyNewsSentiment[] {
+): CompanySentimentNewsResult[] {
   if (from !== undefined && !isUtcTimestamp(from) || to !== undefined && !isUtcTimestamp(to)) {
     throw new RangeError("Expected a UTC timestamp in YYYY-MM-DDTHH:mm:ss.sssZ format.");
   }
@@ -104,14 +104,14 @@ export function findCompanySentimentNewsResults(
       FROM daily_news_sentiment WHERE ${clauses.join(" AND ")}
       ORDER BY runAt DESC, day DESC, latestCollectedAt DESC, articleCount DESC
       ${limit === undefined ? "" : "LIMIT ?"}
-    `).all(...parameters).map(row => ({ ...row }) as unknown as DailyNewsSentiment);
+    `).all(...parameters).map(row => ({ ...row }) as unknown as CompanySentimentNewsResult);
   } finally {
     database.close();
   }
 }
 
 /** Saves the ratings in one transaction. A rating with the same company, day, latest collection time, and article count throws. */
-export function saveDailyNewsSentiments(databasePath: string, results: readonly DailyNewsSentiment[]): void {
+export function saveCompanySentimentNewsResult(databasePath: string, results: readonly CompanySentimentNewsResult[]): void {
   if (results.length === 0) return;
 
   for (const result of results) {

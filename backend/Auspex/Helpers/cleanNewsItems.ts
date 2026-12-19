@@ -1,5 +1,5 @@
 // Drops news items outside the date range or with a bad URL, normalises URLs, and merges duplicates.
-import type { CleanNewsItem, RawNewsItem } from "../../Shared/types/news/NewsTypes.ts";
+import type { NewsItemClean, NewsItemRaw } from "../../Shared/types/news/NewsTypes.ts";
 
 // Removes utm_* parameters and the #fragment. The URL parser already lowercases the host.
 function normalizeUrl(value: string): string | undefined {
@@ -18,11 +18,11 @@ function normalizeUrl(value: string): string | undefined {
 }
 
 export function cleanNewsItems(
-  items: readonly RawNewsItem[],
+  items: readonly NewsItemRaw[],
   dateFrom: string,
   dateTo: string,
-): { items: CleanNewsItem[]; rejectedDateCount: number; rejectedUrlCount: number; duplicateCount: number } {
-  const byUrl = new Map<string, CleanNewsItem>();
+): { items: NewsItemClean[]; rejectedDateCount: number; rejectedUrlCount: number; duplicateCount: number } {
+  const byUrl = new Map<string, NewsItemClean>();
   let rejectedDateCount = 0;
   let rejectedUrlCount = 0;
   let duplicateCount = 0;

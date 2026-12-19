@@ -1,6 +1,6 @@
 // Validates the news items in a provider answer and drops the ones that do not match the item contract.
 import { isRecord } from "../../Shared/Helpers/valueChecks.ts";
-import type { RawNewsItem } from "../../Shared/types/news/NewsTypes.ts";
+import type { NewsItemRaw } from "../../Shared/types/news/NewsTypes.ts";
 import { COMPANIES } from "../../Shared/ValueList/Companies.ts";
 import { SECTORS } from "../../Shared/ValueList/Sectors.ts";
 import { SOURCE_TYPES } from "../../Shared/ValueList/SourceTypes.ts";
@@ -13,7 +13,7 @@ function isText(value: unknown): value is string {
 }
 
 // Returns undefined for an invalid item. Unknown company IDs are removed and the item is kept.
-function readItem(value: unknown, now: number): RawNewsItem | undefined {
+function readItem(value: unknown, now: number): NewsItemRaw | undefined {
   if (!isRecord(value)) return undefined;
   const { title, url, source, summaryEn, language, companyIds } = value;
   const sourceType = SOURCE_TYPES.find(type => type === value.sourceType);
@@ -31,7 +31,7 @@ function readItem(value: unknown, now: number): RawNewsItem | undefined {
   };
 }
 
-export function readNewsItems(answer: Record<string, unknown>): { items: RawNewsItem[]; rejectedTypeCount: number } {
+export function readNewsItems(answer: Record<string, unknown>): { items: NewsItemRaw[]; rejectedTypeCount: number } {
   if (!Array.isArray(answer.items)) throw new Error("DeepSeek did not return a list of news items.");
   const now = Date.now();
   const items = answer.items.map(item => readItem(item, now)).filter(item => item !== undefined);

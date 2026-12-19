@@ -1,7 +1,7 @@
 // Rates one company's stored news of one UTC day with DeepSeek, without web search.
 import { SENTIMENT_SCORES } from "../../Shared/types/analysis-datasets/CompanyMarketSentimentDataRowTypes.ts";
-import type { DailyNewsSentiment, DailyNewsSentimentInput } from "../../Shared/types/analysis-results/DailyNewsSentimentTypes.ts";
-import { SENTIMENTS } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
+import type { CompanySentimentNewsResult, CompanySentimentNewsInput } from "../../Shared/types/analysis-results/CompanySentimentNewsResultTypes.ts";
+import { SENTIMENTS } from "../../Shared/types/analysis-results/CompanySentimentBasicResultTypes.ts";
 import type { RunFailure } from "../../Shared/types/workflows/RunResultTypes.ts";
 import { latestTimestamp } from "../../Shared/Helpers/latestTimestamp.ts";
 import { getDeepSeekApiKey } from "../EnvVariable/deepSeekConfig.ts";
@@ -11,10 +11,10 @@ import { loadPromptBody } from "../Helpers/loadPromptBody.ts";
 import { deepSeekModel } from "../Helpers/postToDeepSeek.ts";
 
 export type DailyNewsCallOutcome =
-  | { ok: true; result: DailyNewsSentiment }
+  | { ok: true; result: CompanySentimentNewsResult }
   | { ok: false; failure: RunFailure };
 
-export function readDailyNewsAssessment(answer: Record<string, unknown>): Pick<DailyNewsSentiment, "sentiment" | "rationale"> {
+export function readDailyNewsAssessment(answer: Record<string, unknown>): Pick<CompanySentimentNewsResult, "sentiment" | "rationale"> {
   const { score, rationale } = answer;
   const sentiment = SENTIMENTS.find(value => SENTIMENT_SCORES[value] === score);
   if (typeof score !== "number" || !sentiment) throw new Error("DeepSeek returned an invalid score.");
@@ -24,7 +24,7 @@ export function readDailyNewsAssessment(answer: Record<string, unknown>): Pick<D
   return { sentiment, rationale };
 }
 
-export async function callDeepSeekDailyNews(input: DailyNewsSentimentInput): Promise<DailyNewsCallOutcome> {
+export async function callCompanySentimentNews(input: CompanySentimentNewsInput): Promise<DailyNewsCallOutcome> {
   const { company, day, articles } = input;
   try {
     const { body, sector } = await loadPromptBody(`${company.sector}.dailynews`, company, "dailynews");

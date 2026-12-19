@@ -1,6 +1,6 @@
 // Saves and queries complete sentiment results in Librarium.
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { SENTIMENTS, type SentimentResult, type SentimentResultFilters } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
+import { SENTIMENTS, type CompanySentimentBasicResult, type CompanySentimentBasicResultFilters } from "../../Shared/types/analysis-results/CompanySentimentBasicResultTypes.ts";
 import { isPositiveWholeNumber, isUtcTimestamp } from "../../Shared/Helpers/valueChecks.ts";
 import { SECTORS } from "../../Shared/ValueList/Sectors.ts";
 
@@ -13,7 +13,7 @@ function validateTimestamp(value: string): void {
 }
 
 // Checks one stored row and stops the read with a message naming the row if it is not a valid result.
-function readStoredResult(row: Record<string, unknown>): SentimentResult {
+function readStoredResult(row: Record<string, unknown>): CompanySentimentBasicResult {
   const { companyId, sector, analysisType, promptId, provider, model, runAt, windowDays, sentiment, sourceCount,
     rationale } = row;
   const isText = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
@@ -35,14 +35,10 @@ function readStoredResult(row: Record<string, unknown>): SentimentResult {
       `Invalid stored result (${String(companyId)}, ${String(runAt)}, ${String(windowDays)} days): ${problem}.`,
     );
   }
-  return row as unknown as SentimentResult;
+  return row as unknown as CompanySentimentBasicResult;
 }
 
-export function saveSentimentResult(databasePath: string, result: SentimentResult): void {
-  saveSentimentResults(databasePath, [result]);
-}
-
-export function saveSentimentResults(databasePath: string, results: readonly SentimentResult[]): void {
+export function saveCompanySentimentBasicResult(databasePath: string, results: readonly CompanySentimentBasicResult[]): void {
   if (results.length === 0) return;
 
   for (const result of results) {
@@ -93,10 +89,10 @@ export function saveSentimentResults(databasePath: string, results: readonly Sen
   }
 }
 
-export function findSentimentResults(
+export function findCompanySentimentBasicResult(
   databasePath: string,
-  filters: SentimentResultFilters,
-): SentimentResult[] {
+  filters: CompanySentimentBasicResultFilters,
+): CompanySentimentBasicResult[] {
   const { companyId, sector, promptId, windowDays, from, to, latest, limit } = filters;
   if (from !== undefined) validateTimestamp(from);
   if (to !== undefined) validateTimestamp(to);

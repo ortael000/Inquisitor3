@@ -1,9 +1,9 @@
 // Rates the stored news of each pending company-day with DeepSeek and saves the ratings, one chunk at a time.
 import { parseArgs } from "node:util";
-import { runDailyNewsSentimentBatch } from "../../../Auspex/index.ts";
-import { findDailyNewsToAnalyse, saveDailyNewsSentiments } from "../../../Librarium/Communication/DailyNewsSentiment.ts";
+import { batchCompanySentimentNews } from "../../../Auspex/index.ts";
+import { findCompanySentimentNewsPending, saveCompanySentimentNewsResult } from "../../../Librarium/Communication/CompanySentimentNewsResult.ts";
 import { initializeLibrarium } from "../../../Librarium/DatabaseInit/InitializeLibrarium.ts";
-import type { DailyNewsSentimentInput } from "../../../Shared/types/analysis-results/DailyNewsSentimentTypes.ts";
+import type { CompanySentimentNewsInput } from "../../../Shared/types/analysis-results/CompanySentimentNewsResultTypes.ts";
 import { COMPANIES } from "../../../Shared/ValueList/Companies.ts";
 import { SAVE_CHUNK_SIZE } from "../../../Shared/ValueList/DailyNewsLimits.ts";
 import { getDatabasePath } from "../../Config/emperorConfig.ts";
@@ -19,8 +19,8 @@ try {
   const databasePath = getDatabasePath();
   initializeLibrarium(databasePath);
   const today = new Date().toISOString().slice(0, 10);
-  const inputs: DailyNewsSentimentInput[] = [];
-  for (const { companyId, day, articles } of findDailyNewsToAnalyse(databasePath, today, { includeToday: !values.excludeToday })) {
+  const inputs: CompanySentimentNewsInput[] = [];
+  for (const { companyId, day, articles } of findCompanySentimentNewsPending(databasePath, today, { includeToday: !values.excludeToday })) {
     const company = COMPANIES.find(entry => entry.companyId === companyId);
     if (company) inputs.push({ company, day, articles });
     else console.log(`${companyId}, ${day}: skipped, the company is not in the company list.`);
@@ -30,8 +30,8 @@ try {
   console.log(`Daily news sentiment: ${inputs.length} company-days pending, ${selected.length} selected.`);
   let savedCount = 0;
   for (let start = 0; start < selected.length; start += SAVE_CHUNK_SIZE) {
-    const results = await runDailyNewsSentimentBatch(selected.slice(start, start + SAVE_CHUNK_SIZE));
-    saveDailyNewsSentiments(databasePath, results);
+    const results = await batchCompanySentimentNews(selected.slice(start, start + SAVE_CHUNK_SIZE));
+    saveCompanySentimentNewsResult(databasePath, results);
     savedCount += results.length;
     console.log(`Saved ${savedCount} ratings so far.`);
   }

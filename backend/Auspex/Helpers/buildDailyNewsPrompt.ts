@@ -1,6 +1,6 @@
 // Assembles the daily news sentiment prompt for one company and UTC day from the common block, the sector part, and the stored articles.
-import type { DailyNewsSentimentInput } from "../../Shared/types/analysis-results/DailyNewsSentimentTypes.ts";
-import type { StoredNews } from "../../Shared/types/news/NewsTypes.ts";
+import type { CompanySentimentNewsInput } from "../../Shared/types/analysis-results/CompanySentimentNewsResultTypes.ts";
+import type { NewsItemStored } from "../../Shared/types/news/NewsTypes.ts";
 import { MAX_ARTICLE_CHARS } from "../../Shared/ValueList/DailyNewsLimits.ts";
 import { isCalendarDate } from "./buildNewsPrompt.ts";
 
@@ -45,7 +45,7 @@ Write the rationale in English, even if the articles are in another language.
 Return only JSON: {"score": -2|-1|0|1|2, "rationale": "2-3 sentences in English with the key facts, figures and dates"}`;
 
 // The article text when it was fetched, else its summary, cut when it is too long.
-function describeArticle(article: StoredNews, position: number): string {
+function describeArticle(article: NewsItemStored, position: number): string {
   const text = article.fullText ?? article.summaryEn;
   return [
     `Article ${position}`,
@@ -59,7 +59,7 @@ function describeArticle(article: StoredNews, position: number): string {
 }
 
 /** `sectorPart` is the body of the sector prompt file. */
-export function buildDailyNewsPrompt(sectorPart: string, input: DailyNewsSentimentInput): string {
+export function buildDailyNewsPrompt(sectorPart: string, input: CompanySentimentNewsInput): string {
   const { company, day, articles } = input;
   if (!sectorPart.trim()) throw new Error("The prompt body must not be blank.");
   if (!company.name.trim()) throw new Error("The company name must not be blank.");

@@ -1,11 +1,11 @@
 // Reads the command-line options, collects the news, and stores them with one call log entry per company.
 import { parseArgs } from "node:util";
-import { runNewsBatch } from "../../../Auspex/index.ts";
+import { batchCompanyNewsCollection } from "../../../Auspex/index.ts";
 import { saveCallLog } from "../../../Librarium/Communication/CallLog.ts";
-import { saveNewsCollection } from "../../../Librarium/Communication/NewsItems.ts";
+import { saveCompanyNewsCollection } from "../../../Librarium/Communication/NewsItem.ts";
 import { initializeLibrarium } from "../../../Librarium/DatabaseInit/InitializeLibrarium.ts";
 import type { Company } from "../../../Shared/types/domain/CompanyTypes.ts";
-import { NEWS_FETCH_STATUSES, type NewsCollection } from "../../../Shared/types/news/NewsTypes.ts";
+import { NEWS_ITEM_FETCH_STATUSES, type CompanyNewsCollectionResult } from "../../../Shared/types/news/NewsTypes.ts";
 import type { NewCallLog } from "../../../Shared/types/workflows/CallLogTypes.ts";
 import { COMPANIES, isCompanyInSector } from "../../../Shared/ValueList/Companies.ts";
 import { SECTORS } from "../../../Shared/ValueList/Sectors.ts";
@@ -32,18 +32,18 @@ function selectCompanies(companyId: string | undefined, sectorName: string | und
 }
 
 // Saves one company as soon as it is collected. Returns false when the company failed.
-function store(databasePath: string, collection: NewsCollection): boolean {
+function store(databasePath: string, collection: CompanyNewsCollectionResult): boolean {
   const { companyId, sector, runAt, ok, errorMessage, items } = collection;
   const log: NewCallLog = {
     runAt, callType: "news", companyId, sector, ok, errorMessage, details: { ...collection.details },
   };
   try {
-    const { insertedCount, duplicateCount } = saveNewsCollection(databasePath, items, log);
+    const { insertedCount, duplicateCount } = saveCompanyNewsCollection(databasePath, items, log);
     if (!ok) {
       console.error(`${companyId} failed: ${errorMessage}`);
       return false;
     }
-    const statuses = NEWS_FETCH_STATUSES
+    const statuses = NEWS_ITEM_FETCH_STATUSES
       .map(status => ({ status, count: items.filter(item => item.fetchStatus === status).length }))
       .filter(entry => entry.count > 0)
       .map(entry => `${entry.status} ${entry.count}`)
@@ -80,7 +80,7 @@ try {
   const databasePath = getDatabasePath();
   initializeLibrarium(databasePath);
   let failureCount = 0;
-  await runNewsBatch(companies, dateFrom, dateTo, collection => {
+  await batchCompanyNewsCollection(companies, dateFrom, dateTo, collection => {
     if (!store(databasePath, collection)) failureCount++;
   });
   console.log(`News from ${dateFrom} to ${dateTo}: ${companies.length - failureCount} companies done, ${failureCount} failed.`);

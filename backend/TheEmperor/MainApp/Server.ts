@@ -4,8 +4,8 @@ import { pathToFileURL } from "node:url";
 import { getDatabasePath, getHost, getPort } from "../Config/emperorConfig.ts";
 import { initializeLibrarium } from "../../Librarium/DatabaseInit/InitializeLibrarium.ts";
 import { findCompanyMarketSentimentDataRows } from "../../Librarium/Communication/CompanyMarketSentimentDataRow.ts";
-import { findSentimentResults } from "../../Librarium/Communication/SentimentResults.ts";
-import type { SentimentResultFilters } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
+import { findCompanySentimentBasicResult } from "../../Librarium/Communication/CompanySentimentBasicResult.ts";
+import type { CompanySentimentBasicResultFilters } from "../../Shared/types/analysis-results/CompanySentimentBasicResultTypes.ts";
 import type { CompanyMarketSentimentDataRowFilters } from "../../Shared/types/analysis-datasets/CompanyMarketSentimentDataRowTypes.ts";
 import { COMPANIES } from "../../Shared/ValueList/Companies.ts";
 import { SECTORS } from "../../Shared/ValueList/Sectors.ts";
@@ -33,7 +33,7 @@ function readCompanyMarketSentimentDataRowFilters(params: URLSearchParams): Comp
   return { from, to, sector, companyId, latest, limit };
 }
 
-function readFilters(params: URLSearchParams): SentimentResultFilters {
+function readFilters(params: URLSearchParams): CompanySentimentBasicResultFilters {
   checkParams(params, filterNames);
   const shared = readSharedFilters(params, maxSentimentLimit);
   return { ...shared, promptId: params.get("promptId") ?? undefined, windowDays: readPositiveInteger(params, "windowDays") };
@@ -124,7 +124,7 @@ export function createMainAppServer(databasePath: string): Server {
           sendJson(response, 200, SECTORS);
           return;
         case "/api/sentiment-results":
-          sendJson(response, 200, findSentimentResults(databasePath, readFilters(url.searchParams)));
+          sendJson(response, 200, findCompanySentimentBasicResult(databasePath, readFilters(url.searchParams)));
           return;
         case "/api/company-market-sentiment-data-rows":
           sendJson(response, 200, findCompanyMarketSentimentDataRows(databasePath, readCompanyMarketSentimentDataRowFilters(url.searchParams)));

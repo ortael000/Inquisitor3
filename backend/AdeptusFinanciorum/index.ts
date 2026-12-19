@@ -1,2 +1,2 @@
 // Exposes the public Adeptus Financiorum function for The Emperor.
-export { fetchCandleBatch } from "./GlobalFunctions/fetchCandleBatch.ts";
+export { batchMarketCandle } from "./GlobalFunctions/batchMarketCandle.ts";

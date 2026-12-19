@@ -2,9 +2,9 @@
 import { tradingDate } from "../../Shared/Helpers/tradingDate.ts";
 import type { Company } from "../../Shared/types/domain/CompanyTypes.ts";
 import { buildCompanyMarketSentimentDataRows, findCompanyMarketSentimentDataRowGaps, saveCompanyMarketSentimentDataRows } from "./CompanyMarketSentimentDataRow.ts";
-import { findCompanySentimentNewsResults } from "./DailyNewsSentiment.ts";
-import { findCandles } from "./MarketCandles.ts";
-import { findSentimentResults } from "./SentimentResults.ts";
+import { findCompanySentimentNewsResults } from "./CompanySentimentNewsResult.ts";
+import { findMarketCandle } from "./MarketCandle.ts";
+import { findCompanySentimentBasicResult } from "./CompanySentimentBasicResult.ts";
 
 export interface RefreshCompanyMarketSentimentDataRowsOptions {
   companies: readonly Company[];
@@ -28,10 +28,10 @@ export function refreshCompanyMarketSentimentDataRows(databasePath: string, opti
     try {
       // The runs from "from" on, plus the latest run before it, so the first recomputed candle keeps its sentiment.
       const readRuns = (windowDays: number) => from === undefined
-        ? findSentimentResults(databasePath, { companyId, windowDays })
+        ? findCompanySentimentBasicResult(databasePath, { companyId, windowDays })
         : [
-            ...findSentimentResults(databasePath, { companyId, windowDays, from }),
-            ...findSentimentResults(databasePath, { companyId, windowDays, to: from, limit: 1 }),
+            ...findCompanySentimentBasicResult(databasePath, { companyId, windowDays, from }),
+            ...findCompanySentimentBasicResult(databasePath, { companyId, windowDays, to: from, limit: 1 }),
           ];
       const readNewsRuns = () => from === undefined
         ? findCompanySentimentNewsResults(databasePath, { companyId })
@@ -41,8 +41,8 @@ export function refreshCompanyMarketSentimentDataRows(databasePath: string, opti
           ];
       const rows = buildCompanyMarketSentimentDataRows({
         company,
-        candles: findCandles(databasePath, companyId, "1h", from),
-        dailyCandles: findCandles(databasePath, companyId, "1d", from && tradingDate(from, company.exchange)),
+        candles: findMarketCandle(databasePath, companyId, "1h", from),
+        dailyCandles: findMarketCandle(databasePath, companyId, "1d", from && tradingDate(from, company.exchange)),
         sentimentsBasic7d: readRuns(7),
         sentimentsNews1d: readNewsRuns(),
       });

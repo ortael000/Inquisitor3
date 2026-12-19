@@ -12,7 +12,7 @@ export interface NewCallLog {
   ok: boolean;
   /** Error message when the call failed. Null otherwise. */
   errorMessage: string | null;
-  /** Counters and values specific to the call type, such as NewsCallDetails. */
+  /** Counters and values specific to the call type, such as CompanyNewsCollectionCallDetails. */
   details: Record<string, number | string>;
 }
 

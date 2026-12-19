@@ -12,7 +12,7 @@ export const SENTIMENTS = [
 
 export type Sentiment = (typeof SENTIMENTS)[number];
 
-export interface SentimentResult {
+export interface CompanySentimentBasicResult {
   companyId: string;
   sector: Sector;
   analysisType: "sentiment";
@@ -33,12 +33,12 @@ export interface SentimentResult {
 }
 
 /** Supported analysis output types. */
-export type AnalysisResult = SentimentResult;
+export type AnalysisResult = CompanySentimentBasicResult;
 
 /** Runs a predefined analysis and returns a batch of its result type. */
 export type AnalysisRunner<TResult extends AnalysisResult> = () => Promise<TResult[]>;
 
-export interface SentimentResultFilters {
+export interface CompanySentimentBasicResultFilters {
   companyId?: string;
   sector?: Sector;
   promptId?: string;

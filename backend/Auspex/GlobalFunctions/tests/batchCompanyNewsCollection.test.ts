@@ -4,7 +4,7 @@ import dns from "node:dns/promises";
 import { env } from "node:process";
 import { after, mock, test } from "node:test";
 import { COMPANIES } from "../../../Shared/ValueList/Companies.ts";
-import { runNewsBatch } from "../runNewsBatch.ts";
+import { batchCompanyNewsCollection } from "../batchCompanyNewsCollection.ts";
 
 env.DEEPSEEK_API_KEY = "test-key";
 mock.method(console, "log", () => {});
@@ -32,7 +32,7 @@ test("one failed company does not block the others, and a failed page fetch does
       }],
     });
   });
-  const [nvidia, amd] = await runNewsBatch(companies, "2026-12-14", "2026-12-16");
+  const [nvidia, amd] = await batchCompanyNewsCollection(companies, "2026-12-14", "2026-12-16");
   assert.ok(nvidia.ok);
   assert.deepEqual(nvidia.details, {
     dateFrom: "2026-12-14", dateTo: "2026-12-16", receivedCount: 3, rejectedTypeCount: 1, rejectedDateCount: 1,
@@ -48,7 +48,7 @@ test("one failed company does not block the others, and a failed page fetch does
 
 test("rejects a bad date range before any call", async () => {
   const fake = mock.method(globalThis, "fetch", async () => new Response(""));
-  await assert.rejects(runNewsBatch(companies, "2026-12-16", "2026-12-14"), /after the end/);
+  await assert.rejects(batchCompanyNewsCollection(companies, "2026-12-16", "2026-12-14"), /after the end/);
   assert.equal(fake.mock.callCount(), 0);
 });
 
@@ -81,7 +81,7 @@ test("prefers the page date, counts large differences, and checks the window aga
       }],
     });
   });
-  const [nvidia] = await runNewsBatch(companies.slice(0, 1), "2026-12-14", "2026-12-16");
+  const [nvidia] = await batchCompanyNewsCollection(companies.slice(0, 1), "2026-12-14", "2026-12-16");
   assert.deepEqual(nvidia.items.map(entry => [new URL(entry.url).pathname, entry.publishedAt, entry.publishedPrecision]), [
     ["/near", "2026-12-14T08:00:00.000Z", "minute"],
     ["/far", "2026-12-14T00:00:00.000Z", "minute"],
@@ -106,7 +106,7 @@ test("hands each company over as soon as it is done, and a failing handler does 
     return new Response("", { status: 400 });
   });
   const handled: string[] = [];
-  const returned = await runNewsBatch(companies, "2026-12-14", "2026-12-16", collection => {
+  const returned = await batchCompanyNewsCollection(companies, "2026-12-14", "2026-12-16", collection => {
     handled.push(collection.companyId);
     release();
     throw new Error("disk full");

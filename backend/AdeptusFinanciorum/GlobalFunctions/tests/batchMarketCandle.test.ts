@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import type { CandleRequest } from "../../../Shared/types/domain/CandleTypes.ts";
 import { COMPANIES } from "../../../Shared/ValueList/Companies.ts";
-import { fetchCandleBatch } from "../../index.ts";
+import { batchMarketCandle } from "../../index.ts";
 
 const now = new Date("2026-12-12T12:00:00.000Z");
 const seconds = (time: string): number => Date.parse(time) / 1000;
@@ -39,14 +39,14 @@ function fakeYahoo(): URL[] {
 
 test("an empty list returns nothing and calls nothing", async () => {
   const calls = fakeYahoo();
-  assert.deepEqual(await fetchCandleBatch([], now), { results: [], failures: [] });
+  assert.deepEqual(await batchMarketCandle([], now), { results: [], failures: [] });
   assert.equal(calls.length, 0);
   mock.restoreAll();
 });
 
 test("one failing company is reported and the others continue, in order", async () => {
   const calls = fakeYahoo();
-  const { results, failures } = await fetchCandleBatch(
+  const { results, failures } = await batchMarketCandle(
     [request("nvidia"), request("volkswagen"), request("apple")], now);
   assert.deepEqual(results.map(candle => candle.companyId), ["nvidia", "apple"]);
   assert.deepEqual(failures.map(failure => failure.companyId), ["volkswagen"]);
@@ -57,7 +57,7 @@ test("one failing company is reported and the others continue, in order", async 
 
 test("asks for at most 727 days, or from the requested time", async () => {
   const calls = fakeYahoo();
-  await fetchCandleBatch([request("nvidia"), request("apple", "2026-12-01T00:00:00.000Z"),
+  await batchMarketCandle([request("nvidia"), request("apple", "2026-12-01T00:00:00.000Z"),
     request("amazon", "2000-01-01T00:00:00.000Z")], now);
   const oldest = now.getTime() / 1000 - 727 * 24 * 60 * 60;
   assert.deepEqual(calls.map(url => Number(url.searchParams.get("period1"))),

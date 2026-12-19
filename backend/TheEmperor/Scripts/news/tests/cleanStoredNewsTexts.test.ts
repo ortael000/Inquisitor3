@@ -6,9 +6,9 @@ import { join } from "node:path";
 import process from "node:process";
 import { DatabaseSync } from "node:sqlite";
 import { after, mock, test } from "node:test";
-import { saveNewsCollection } from "../../../../Librarium/Communication/NewsItems.ts";
+import { saveCompanyNewsCollection } from "../../../../Librarium/Communication/NewsItem.ts";
 import { initializeLibrarium } from "../../../../Librarium/DatabaseInit/InitializeLibrarium.ts";
-import type { NewNews } from "../../../../Shared/types/news/NewsTypes.ts";
+import type { NewsItemNew } from "../../../../Shared/types/news/NewsTypes.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "news-clean-test-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -17,7 +17,7 @@ const path = join(folder, "librarium.sqlite");
 
 const paragraph = "Nvidia opened a new research centre in Toulouse on Monday, the company announced in a statement.";
 const article = Array.from({ length: 10 }, () => paragraph).join("\n");
-function item(name: string, fullText: string | null): NewNews {
+function item(name: string, fullText: string | null): NewsItemNew {
   return {
     title: "Nvidia opens a centre", url: `https://example.com/${name}`, normalizedUrl: `https://example.com/${name}`,
     publishedAt: "2026-12-15T12:00:00.000Z", publishedPrecision: "day", source: "Reuters", sourceType: "press",
@@ -54,7 +54,7 @@ async function run(args: string[]): Promise<string[]> {
 
 test("lists without writing, applies once, and changes nothing on a second run", async () => {
   initializeLibrarium(path);
-  saveNewsCollection(path, [
+  saveCompanyNewsCollection(path, [
     item("good", article), item("banner", `Accept all cookies\n${article}`), item("short", paragraph), item("none", null),
   ], {
     runAt: "2026-12-16T10:00:00.000Z", callType: "news", companyId: "nvidia", sector: "nasdaq-it", ok: true,

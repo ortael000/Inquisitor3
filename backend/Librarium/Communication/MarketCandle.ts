@@ -12,7 +12,7 @@ function validateCandle({ companyId, startAt, open, high, low, close }: Candle):
   }
 }
 
-export function saveCandles(databasePath: string, candles: readonly Candle[]): void {
+export function saveMarketCandle(databasePath: string, candles: readonly Candle[]): void {
   if (candles.length === 0) return;
   for (const candle of candles) validateCandle(candle);
 
@@ -40,7 +40,7 @@ export function saveCandles(databasePath: string, candles: readonly Candle[]): v
 }
 
 /** Maps each company to the newest stored startAt of the interval. Companies without candles are absent. */
-export function findLastCandleTimes(databasePath: string, interval: CandleInterval): Map<string, string> {
+export function findMarketCandleLastTime(databasePath: string, interval: CandleInterval): Map<string, string> {
   const database = new DatabaseSync(databasePath, { readOnly: true });
   try {
     database.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
@@ -82,7 +82,7 @@ function readStoredCandle(row: Record<string, unknown>): Candle {
 }
 
 /** Returns the stored candles of one company and interval with startAt at or after `from`, oldest first. */
-export function findCandles(
+export function findMarketCandle(
   databasePath: string,
   companyId: string,
   interval: CandleInterval,

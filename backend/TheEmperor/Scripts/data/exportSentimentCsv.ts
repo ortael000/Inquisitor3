@@ -2,13 +2,13 @@
 import { writeFileSync } from "node:fs";
 import { argv, stdout } from "node:process";
 import { getDatabasePath } from "../../Config/emperorConfig.ts";
-import { findSentimentResults } from "../../../Librarium/Communication/SentimentResults.ts";
-import type { SentimentResult } from "../../../Shared/types/analysis-results/SentimentResultTypes.ts";
+import { findCompanySentimentBasicResult } from "../../../Librarium/Communication/CompanySentimentBasicResult.ts";
+import type { CompanySentimentBasicResult } from "../../../Shared/types/analysis-results/CompanySentimentBasicResultTypes.ts";
 
 const columns = [
   "companyId", "sector", "analysisType", "promptId", "provider", "model", "runAt", "windowDays", "sentiment",
   "sourceCount", "rationale",
-] as const satisfies ReadonlyArray<keyof SentimentResult>;
+] as const satisfies ReadonlyArray<keyof CompanySentimentBasicResult>;
 
 // Quotes a value when it holds a comma, quote, or line break.
 function toCell(value: string | number): string {
@@ -16,7 +16,7 @@ function toCell(value: string | number): string {
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
-const rows = findSentimentResults(getDatabasePath(), {});
+const rows = findCompanySentimentBasicResult(getDatabasePath(), {});
 const lines = [columns.join(","), ...rows.map(row => columns.map(name => toCell(row[name])).join(","))];
 const csv = `${lines.join("\n")}\n`;
 
