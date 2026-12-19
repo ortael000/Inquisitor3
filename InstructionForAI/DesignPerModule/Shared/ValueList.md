@@ -112,7 +112,7 @@ Every company has `yahooSymbol`, the symbol Yahoo Finance uses. U.S. listings (`
 
 - Uses: GlobalType (SHR-01).
 - Used by: GlobalType (SHR-01), which derives the `Sector` type from the sector list.
-- Read by: Auspex Global functions (AUS-02) selects companies by sector and reads the default sentiment windows. Scripts (EMP-02) supply companies to Adeptus Financiorum, and MainApp (EMP-01) serves the lists to Imperial Light. Auspex Call functions (AUS-01) and Librarium Communication (LIB-03) use the sector identifiers for validation. `CALL_TYPES` and `SOURCE_TYPES` are read by TableBuilder (LIB-02), for its table rules, and by Auspex (`callDeepSeekNews`, `readNewsItems`).
+- Read by: Auspex Global functions (AUS-02) selects companies by sector and reads the default sentiment windows. Scripts (EMP-02) supply companies to Adeptus Financiorum, and MainApp (EMP-01) serves the lists to Imperial Light. Auspex Call functions (AUS-01) and Librarium Communication (LIB-03) use the sector identifiers for validation. `CALL_TYPES` and `SOURCE_TYPES` are read by TableBuilder (LIB-02), for its table rules, and by Auspex (`callCompanyNewsCollection`, `readNewsItems`).
 
 ## Verification
 

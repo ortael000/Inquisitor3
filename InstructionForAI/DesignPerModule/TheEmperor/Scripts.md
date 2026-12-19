@@ -7,19 +7,19 @@ Module: [The Emperor](TheEmperor.md)
 
 Manual scripts run sector sentiment research and store the successful results in Librarium. A [market data script](#market-data-script) updates the stored candles.
 
-- `runSectorAnalysis.ts` runs the sentiment batch for the sector given by `--sector`, which must be in `SECTORS`. It replaces the per-sector scripts.
-- The scripts sit in five folders: `sentiment/` (`runSectorAnalysis.ts`, `runAndSaveAnalysis.ts`), `market/` (`runMarketDataUpdate.ts` and its test, `updateMarketData.ts`), `analysis/` (`runCompanyMarketSentimentDataRow.ts`), `data/` (`runLibrariumBackup.ts`, `exportSentimentCsv.ts`, `exportAllTables.ts`), and `news/` (`runNewsCollection.ts`, `cleanStoredNewsTexts.ts`, and their tests).
+- `runCompanySentimentBasic.ts` runs the sentiment batch for the sector given by `--sector`, which must be in `SECTORS`. It replaces the per-sector scripts.
+- The scripts sit in five folders: `sentiment/` (`runCompanySentimentBasic.ts`, `runAndSaveAnalysis.ts`), `market/` (`runMarketCandle.ts` and its test, `updateMarketData.ts`), `analysis/` (`runCompanyMarketSentimentDataRow.ts`), `data/` (`runLibrariumBackup.ts`, `exportSentimentCsv.ts`, `exportAllTables.ts`), and `news/` (`runCompanyNewsCollection.ts`, `cleanStoredNewsTexts.ts`, and their tests).
 - The npm scripts `sentiment:sector:ai`, `sentiment:sector:it`, `sentiment:sector:automotive`, `sentiment:sector:semiconductors`, `sentiment:sector:defense`, and `api` launch this command with the matching `--sector` and the local API with `--env-file=backend/.env.local`. Node 24 is pinned in `.nvmrc` and `engines`. `sentiment:all` chains the five sector scripts with `&&`, so it runs them one after another, saves each sector as it finishes, and stops at the first one that fails.
 - `runLibrariumBackup.ts` (`npm run backup [folder]`) writes a dated copy `librarium-YYYY-MM-DD.sqlite` of the database through Librarium's `backupLibrarium`. The folder is the argument, else `BACKUP_DIR`, else `backups/` beside the database. It prints the file written and fails if that day's file exists.
-- `runNewsCollection.ts` (`npm run run:news`) is described in [News collection script](#news-collection-script).
+- `runCompanyNewsCollection.ts` (`npm run run:news`) is described in [News collection script](#news-collection-script).
 - `cleanStoredNewsTexts.ts` (`npm run clean:news-texts`) is described in [Stored text cleanup script](#stored-text-cleanup-script).
-- `exportSentimentCsv.ts` (`npm run export:csv [file]`) writes every stored sentiment result as CSV, one column per `SentimentResult` field, to the file given or to standard output. It reads the database from the Config path and takes no filters.
+- `exportSentimentCsv.ts` (`npm run export:csv [file]`) writes every stored sentiment result as CSV, one column per `CompanySentimentBasicResult` field, to the file given or to standard output. It reads the database from the Config path and takes no filters.
 - Each sentiment command calls [`runAndSaveAnalysis`](../../../backend/TheEmperor/Scripts/sentiment/runAndSaveAnalysis.ts) with its Auspex runner and Librarium save function.
 
 ## Inputs, outputs, and types
 
 - One required command-line argument, `--sector <sector>`, and no return value. An unknown or missing sector prints the allowed values and exits with code 1 before any call. The script uses the configured `DEEPSEEK_API_KEY` and Librarium's default local database.
-- The helper takes `run: AnalysisRunner<TResult>` and `save: (databasePath: string, results: readonly TResult[]) => void`, where `TResult` extends the [Shared `AnalysisResult` type](../Shared/GlobalType.md#analysis-result-types). The sentiment commands use `SentimentResult` for both functions.
+- The helper takes `run: AnalysisRunner<TResult>` and `save: (databasePath: string, results: readonly TResult[]) => void`, where `TResult` extends the [Shared `AnalysisResult` type](../Shared/GlobalType.md#analysis-result-types). The sentiment commands use `CompanySentimentBasicResult` for both functions.
 - The helper returns `Promise<number>` with the number of results passed to storage after a successful save. This count includes identical results that Librarium already has.
 - The command prints the number of results passed to storage after the save succeeds and exits with code 0. If initialization, the runner itself, or storage throws, the command prints the error and exits with code 1.
 
@@ -27,27 +27,27 @@ Manual scripts run sector sentiment research and store the successful results in
 
 The helper initializes the default local database before invoking the supplied runner, passes the returned results and database path to the supplied saver, and returns the result count. Initialization, runner, and save errors propagate to the command.
 
-The command supplies `() => runSentimentBatch(sector)` and `saveSentimentResults`. Auspex owns company selection and the 7-day default. Librarium owns the table and rolls back a failed batch write. If every research call fails, the script processes zero results and exits successfully.
+The command supplies `() => batchCompanySentimentBasic(sector)` and `saveCompanySentimentBasicResult`. Auspex owns company selection and the 7-day default. Librarium owns the table and rolls back a failed batch write. If every research call fails, the script processes zero results and exits successfully.
 
 Run the Semiconductors & Hardware Technology sector from the repository root with the DeepSeek key in `backend/.env.local`.
 
 ```powershell
-node --env-file=backend/.env.local backend/TheEmperor/Scripts/sentiment/runSectorAnalysis.ts --sector semiconductors-hardware
+node --env-file=backend/.env.local backend/TheEmperor/Scripts/sentiment/runCompanySentimentBasic.ts --sector semiconductors-hardware
 ```
 
-The batch takes a `Sector` and optional windows and returns `Promise<SentimentResult[]>`. A fully successful hardware run processes 60 results across the three default windows.
+The batch takes a `Sector` and optional windows and returns `Promise<CompanySentimentBasicResult[]>`. A fully successful hardware run processes 60 results across the three default windows.
 
 Run the Military Weapons & Defense Manufacturing sector with the same configuration.
 
 ```powershell
-node --env-file=backend/.env.local backend/TheEmperor/Scripts/sentiment/runSectorAnalysis.ts --sector defense-weapons-us-europe
+node --env-file=backend/.env.local backend/TheEmperor/Scripts/sentiment/runCompanySentimentBasic.ts --sector defense-weapons-us-europe
 ```
 
 With the same default windows, a fully successful defense run processes 60 results for 13 U.S. and seven European companies.
 
 ## Market data script
 
-npm script `run:market`. [`runMarketDataUpdate.ts`](../../../backend/TheEmperor/Scripts/market/runMarketDataUpdate.ts) reads the options and sets the exit code; [`updateMarketData.ts`](../../../backend/TheEmperor/Scripts/market/updateMarketData.ts) runs the workflow as `updateMarketData({ databasePath: string, companies: readonly Company[], full: boolean }): Promise<number>` and returns the number of failures.
+npm script `run:market`. [`runMarketCandle.ts`](../../../backend/TheEmperor/Scripts/market/runMarketCandle.ts) reads the options and sets the exit code; [`updateMarketData.ts`](../../../backend/TheEmperor/Scripts/market/updateMarketData.ts) runs the workflow as `updateMarketData({ databasePath: string, companies: readonly Company[], full: boolean }): Promise<number>` and returns the number of failures.
 
 ### Inputs, outputs, and types
 
@@ -63,17 +63,17 @@ An unknown `companyId` prints the allowed values, and `--full` without `--compan
 
 1. Initialize Librarium on the database path from the Emperor config.
 2. For each interval in `CANDLE_INTERVALS` (`1h`, then `1d`):
-   1. Read `findLastCandleTimes(path, interval)`.
+   1. Read `findMarketCandleLastTime(path, interval)`.
    2. Build one `CandleRequest` per selected company. `from` is its newest stored `startAt` minus the overlap of 5 days (one constant for both intervals; for `1d` counted from the date label). `from` is absent with `--full` or when the company has no data, so the same script does the first load and fills a newly added company.
-   3. Call `fetchCandleBatch(requests)`.
-   4. Group `results` by `companyId` into temporary lists in memory and call `saveCandles` once per company, so each company is its own all-or-nothing transaction. A database error is recorded as that company's failure and does not block the others.
+   3. Call `batchMarketCandle(requests)`.
+   4. Group `results` by `companyId` into temporary lists in memory and call `saveMarketCandle` once per company, so each company is its own all-or-nothing transaction. A database error is recorded as that company's failure and does not block the others.
    5. Print the number of candles saved and every failure, from fetching or saving, with its reason.
 
 Exit code 1 if any company failed or if initialization or reading the last times throws, otherwise 0. A failed company's last stored time is unchanged, so the next run retries it, and an interrupted first load resumes the same way. The 5-day overlap is harmless because writes overwrite; it picks up volume that Yahoo revises more than a day later and repairs short outages. A hole older than that is repaired only with `--full`. The script does not use `runAndSaveAnalysis`, which runs before saving, because this workflow must read before it fetches.
 
 ### Verification
 
-With a mocked Yahoo and a temporary database: first load, second run with `from` set 5 days back, `--full`, `--full` without `--company`, one failed fetch and one failed save (others saved, exit code 1), and an unknown `--company`. They are in [`runMarketDataUpdate.test.ts`](../../../backend/TheEmperor/Scripts/market/tests/runMarketDataUpdate.test.ts).
+With a mocked Yahoo and a temporary database: first load, second run with `from` set 5 days back, `--full`, `--full` without `--company`, one failed fetch and one failed save (others saved, exit code 1), and an unknown `--company`. They are in [`runMarketCandle.test.ts`](../../../backend/TheEmperor/Scripts/market/tests/runMarketCandle.test.ts).
 
 ### Known limitations
 
@@ -92,26 +92,26 @@ npm script `run:global-analysis`. [`runCompanyMarketSentimentDataRow.ts`](../../
 
 ## News collection script
 
-npm script `run:news`. [`runNewsCollection.ts`](../../../backend/TheEmperor/Scripts/news/runNewsCollection.ts) collects news with Auspex and stores them with Librarium. There is no return value.
+npm script `run:news`. [`runCompanyNewsCollection.ts`](../../../backend/TheEmperor/Scripts/news/runCompanyNewsCollection.ts) collects news with Auspex and stores them with Librarium. There is no return value.
 
 - `--from` and `--to` (`YYYY-MM-DD`, both included) default to the last three UTC days, ending today.
 - `--company <companyId>` or `--sector <sector>` (not both) limit the run. Without them every company is collected, one paid DeepSeek search each. With `--sector`, a company listed in a second sector uses that sector's prompt.
 - Each company is saved as soon as it is collected, in one transaction holding its items, company links, and [call log](../Shared/GlobalType.md#call-log-types) row, so an interrupted run keeps the finished companies. There is no resume: a rerun calls every selected company again. It prints one line per company (new, duplicates, fetch statuses). If a save fails, it tries to log that company with `ok` false, and the other companies continue.
 - Exit code 1 if any company failed or the options are wrong.
 
-Run it with `npm run run:news -- --company nvidia`. Tests: [`runNewsCollection.test.ts`](../../../backend/TheEmperor/Scripts/news/tests/runNewsCollection.test.ts).
+Run it with `npm run run:news -- --company nvidia`. Tests: [`runCompanyNewsCollection.test.ts`](../../../backend/TheEmperor/Scripts/news/tests/runCompanyNewsCollection.test.ts).
 
 ## Daily news sentiment script
 
-npm script `run:daily-news`. [`runDailyNewsSentiment.ts`](../../../backend/TheEmperor/Scripts/sentiment/runDailyNewsSentiment.ts) rates the stored news of each pending company-day. There is no return value.
+npm script `run:daily-news`. [`runCompanySentimentNews.ts`](../../../backend/TheEmperor/Scripts/sentiment/runCompanySentimentNews.ts) rates the stored news of each pending company-day. There is no return value.
 
 - Today's UTC day is rated by default, so a day can be rated several times: each time its articles change (a new collection time or count) a new row is added. Optional `--excludeToday` rates only days before today.
 - Optional `--maxCompanyDays <n>` (positive whole number, default unlimited) caps how many company-days are rated in one run, to limit paid calls.
-- It takes today's UTC date and asks Librarium for the [pending company-days](../Librarium/Communication.md#daily-news-sentiment) (days up to and including today, or only before today with `--excludeToday`). A company missing from `COMPANIES` is logged and skipped. Each remaining one becomes a `DailyNewsSentimentInput` with its `Company`.
+- It takes today's UTC date and asks Librarium for the [pending company-days](../Librarium/Communication.md#daily-news-sentiment) (days up to and including today, or only before today with `--excludeToday`). A company missing from `COMPANIES` is logged and skipped. Each remaining one becomes a `CompanySentimentNewsInput` with its `Company`.
 - It works in chunks of `SAVE_CHUNK_SIZE` (50): Auspex rates a chunk ([batch](../Auspex/GlobalFunctions.md#run-a-daily-news-batch)), then Librarium saves it, before the next chunk starts, so an interrupted run keeps the finished chunks. A rerun rates again only what is still pending: a day whose articles are unchanged since its last rating is skipped.
 - It logs the pending and selected counts and the saved and failed counts. Exit code 1 if any company-day failed or the option is wrong.
 
-Run it with `npm run run:daily-news -- --maxCompanyDays 10`. Tests: [`runDailyNewsSentiment.test.ts`](../../../backend/TheEmperor/Scripts/sentiment/tests/runDailyNewsSentiment.test.ts), with a fake DeepSeek and a temporary database.
+Run it with `npm run run:daily-news -- --maxCompanyDays 10`. Tests: [`runCompanySentimentNews.test.ts`](../../../backend/TheEmperor/Scripts/sentiment/tests/runCompanySentimentNews.test.ts), with a fake DeepSeek and a temporary database.
 
 ## Excel export script
 

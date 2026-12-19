@@ -51,7 +51,7 @@ The primary key is `companyId`, `interval`, `startAt`. There is no extra index. 
 
 ### News tables and call log
 
-Three tables in the same file. Columns match [`StoredNews`](../Shared/GlobalType.md#news-types) and [`CallLog`](../Shared/GlobalType.md#call-log-types).
+Three tables in the same file. Columns match [`NewsItemStored`](../Shared/GlobalType.md#news-types) and [`CallLog`](../Shared/GlobalType.md#call-log-types).
 
 `news_items` is a `STRICT` table, one row per stored news item.
 
@@ -68,7 +68,7 @@ Three tables in the same file. Columns match [`StoredNews`](../Shared/GlobalType
 | `sector` | `TEXT NOT NULL`, one of the `SECTORS` values. |
 | `queriedCompanyId` | `TEXT`, null or a company ID. |
 | `fullText` | `TEXT`, null when not fetched. |
-| `fetchStatus` | `TEXT NOT NULL`, one of the `NEWS_FETCH_STATUSES` values. |
+| `fetchStatus` | `TEXT NOT NULL`, one of the `NEWS_ITEM_FETCH_STATUSES` values. |
 | `fetchError` | `TEXT`, null unless the fetch failed. |
 | `collectedAt` | `TEXT NOT NULL`, UTC timestamp. |
 
@@ -90,7 +90,7 @@ Three tables in the same file. Columns match [`StoredNews`](../Shared/GlobalType
 
 ### Daily news sentiment table
 
-`daily_news_sentiment` is a `STRICT, WITHOUT ROWID` table: one rating per company, UTC day, latest collection time of the articles read, and article count, made from the stored news. A day can therefore be rated several times. Columns match [`DailyNewsSentiment`](../Shared/GlobalType.md#daily-news-sentiment-types).
+`daily_news_sentiment` is a `STRICT, WITHOUT ROWID` table: one rating per company, UTC day, latest collection time of the articles read, and article count, made from the stored news. A day can therefore be rated several times. Columns match [`CompanySentimentNewsResult`](../Shared/GlobalType.md#daily-news-sentiment-types).
 
 | Column | Rule |
 | --- | --- |
@@ -118,7 +118,7 @@ SQLite's `user_version` records the schema version, currently 13. The initialize
 
 ## Verification
 
-Tests: [`InitializeLibrarium.test.ts`](../../../backend/Librarium/DatabaseInit/tests/InitializeLibrarium.test.ts), [`MarketCandles.test.ts`](../../../backend/Librarium/Communication/tests/MarketCandles.test.ts), and [`CompanyMarketSentimentDataRow.test.ts`](../../../backend/Librarium/Communication/tests/CompanyMarketSentimentDataRow.test.ts).
+Tests: [`InitializeLibrarium.test.ts`](../../../backend/Librarium/DatabaseInit/tests/InitializeLibrarium.test.ts), [`MarketCandle.test.ts`](../../../backend/Librarium/Communication/tests/MarketCandle.test.ts), and [`CompanyMarketSentimentDataRow.test.ts`](../../../backend/Librarium/Communication/tests/CompanyMarketSentimentDataRow.test.ts).
 
 - A fresh file creates every table.
 - Each older version from 2 to 9 upgrades to the current version with its rows kept.

@@ -17,11 +17,11 @@ Gathers company analyses by sending prompts to an AI API that searches the web. 
 | Prompts | [Prompts.md](Prompts.md) | `Prompts/` | Prompt texts, one Markdown file per industry sector and analysis type. | AUS-03 |
 | Helpers | [Helpers.md](Helpers.md), news part in [NewsHelpers.md](NewsHelpers.md) | `Helpers/` | Run DeepSeek web-search analyses with a supplied answer format and validator, using helpers to prepare prompts, send requests, and read replies. | AUS-04 |
 | EnvVariable | [EnvVariable.md](EnvVariable.md) | `EnvVariable/` | Reads and validates `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, `DEEPSEEK_TIMEOUT_MS`, and `DEEPSEEK_GROUP_SIZE` from the backend process environment. | AUS-05 |
-| Exported Functions | [ExportedFunctions.md](ExportedFunctions.md) | Module root (`index.ts`) | Exposes `runSentimentBatch(sector)` and `runNewsBatch(companies, dateFrom, dateTo, onCollection?)` to The Emperor. | AUS-06 |
+| Exported Functions | [ExportedFunctions.md](ExportedFunctions.md) | Module root (`index.ts`) | Exposes `batchCompanySentimentBasic(sector)` and `batchCompanyNewsCollection(companies, dateFrom, dateTo, onCollection?)` to The Emperor. | AUS-06 |
 
 ## Public contract
 
-The Emperor imports `runSentimentBatch` from [Exported Functions](ExportedFunctions.md) and passes the sector. A caller wraps it as `() => runSentimentBatch(sector)` to satisfy the shared `AnalysisRunner` contract. For news it calls `runNewsBatch`, which returns one [`NewsCollection`](../Shared/GlobalType.md#news-types) per company.
+The Emperor imports `batchCompanySentimentBasic` from [Exported Functions](ExportedFunctions.md) and passes the sector. A caller wraps it as `() => batchCompanySentimentBasic(sector)` to satisfy the shared `AnalysisRunner` contract. For news it calls `batchCompanyNewsCollection`, which returns one [`CompanyNewsCollectionResult`](../Shared/GlobalType.md#news-types) per company.
 
 ## Agreed decisions
 

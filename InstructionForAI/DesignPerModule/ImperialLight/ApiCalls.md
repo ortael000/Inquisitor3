@@ -16,10 +16,10 @@ Base URL: `http://127.0.0.1:3000` locally (`HOST` and `PORT` change it). Every r
 | `/api/health` | `{ "status": "ok" }` | None. |
 | `/api/companies` | `Company[]` | None. |
 | `/api/sectors` | `Sector[]` | None. |
-| `/api/sentiment-results` | `SentimentResult[]`, newest run first | See below. |
+| `/api/sentiment-results` | `CompanySentimentBasicResult[]`, newest run first | See below. |
 | `/api/company-market-sentiment-data-rows` | `CompanyMarketSentimentDataRow[]`, newest candle first | See below. |
 
-Types are defined in Shared: [`SentimentResult` and filters](../Shared/GlobalType.md#analysis-result-types), [`CompanyMarketSentimentDataRow`](../Shared/GlobalType.md#company-market-sentiment-data-row-types).
+Types are defined in Shared: [`CompanySentimentBasicResult` and filters](../Shared/GlobalType.md#analysis-result-types), [`CompanyMarketSentimentDataRow`](../Shared/GlobalType.md#company-market-sentiment-data-row-types).
 
 ### Parameters of `/api/sentiment-results`
 

@@ -12,10 +12,10 @@ Helpers used only by news collection: build the news prompt, read and clean the 
 | Helper | Input and output | Behavior |
 | --- | --- | --- |
 | `buildNewsPrompt` | body, company name, `dateFrom`, `dateTo`, response format → `string` | Same layout as [`buildFinalPrompt`](Helpers.md#build-the-final-prompt), with inclusive dates. Rejects blank text, impossible dates, and a start after the end. |
-| `readNewsItems` | answer object → `{ items: RawNewsItem[]; rejectedTypeCount }` | Throws when `items` is not a list. Drops and counts invalid items. Removes unknown company IDs and keeps the item. |
+| `readNewsItems` | answer object → `{ items: NewsItemRaw[]; rejectedTypeCount }` | Throws when `items` is not a list. Drops and counts invalid items. Removes unknown company IDs and keeps the item. |
 | `readPublishedAt` | value, `now` → `{ publishedAt; publishedPrecision }` or `undefined` | Accepts `YYYY-MM-DD`, or a date and time with `Z` or an offset from -14:00 to +14:00, and converts to UTC. A date alone is placed at 12:00 UTC with precision `day`. Rejects impossible dates, a time without a zone, and more than 24 hours ahead. |
 | `readPublishedMeta` | page document, `now` → `PublishedAt` or `null` | Reads the `article:published_time` meta tag, then `datePublished` in JSON-LD (one object, a list, or `@graph`), with the rules of `readPublishedAt`. Never throws. |
-| `cleanNewsItems` | items, `dateFrom`, `dateTo` → `{ items: CleanNewsItem[]; rejectedDateCount; rejectedUrlCount; duplicateCount }` | Drops items whose UTC day is outside the range and non-`http(s)` URLs, removes `utm_*` parameters and `#fragment`, and merges the companies of duplicates. |
+| `cleanNewsItems` | items, `dateFrom`, `dateTo` → `{ items: NewsItemClean[]; rejectedDateCount; rejectedUrlCount; duplicateCount }` | Drops items whose UTC day is outside the range and non-`http(s)` URLs, removes `utm_*` parameters and `#fragment`, and merges the companies of duplicates. |
 | `fetchFullText` | `url`, `{ title; summaryEn; language }` → `{ fullText; fetchStatus; fetchError; published?; lowOverlap? }` | Never throws. See below. |
 | `validateFullText` | `text`, `{ title; summaryEn; language }` → `{ text; rejectReason; flagged; overlap }` | Fixed rules, no AI and no network. See below. |
 | `isSafeUrl` | `url` → `Promise<boolean>` | Accepts only `http` and `https` without credentials, whose host resolves to public addresses only. Refuses loopback, private, link-local, CGNAT, multicast, and reserved ranges in IPv4 and IPv6. Rejects (throws) when the name cannot be resolved. |
@@ -39,7 +39,7 @@ Limits: a video page or a site with a heavy footer can give menu text along with
 
 ## Dependencies
 
-- Used by the news call in [Call functions](CallFunctions.md) (AUS-01) and by `runNewsBatch` in [Global functions](GlobalFunctions.md) (AUS-02). The Emperor's [stored text cleanup script](../TheEmperor/Scripts.md) uses `validateFullText`.
+- Used by the news call in [Call functions](CallFunctions.md) (AUS-01) and by `batchCompanyNewsCollection` in [Global functions](GlobalFunctions.md) (AUS-02). The Emperor's [stored text cleanup script](../TheEmperor/Scripts.md) uses `validateFullText`.
 - Uses the Shared [news types](../Shared/GlobalType.md#news-types) and [source types](../Shared/ValueList.md#call-types-and-source-types) (SHR-01, SHR-02).
 - External: the DeepSeek Fetch tool, `@mozilla/readability`, and `linkedom`.
 

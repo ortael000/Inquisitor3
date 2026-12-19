@@ -21,7 +21,7 @@ The module has no types of its own and needs no API key. A `types/` folder is cr
 
 ## Public contract
 
-`fetchCandleBatch(requests: readonly CandleRequest[], now?: Date): Promise<RunResult<Candle>>`, see [Global functions](GlobalFunctions.md). `Candle`, `CandleRequest`, and `RunResult` are [Shared types](../Shared/GlobalType.md#candle-types).
+`batchMarketCandle(requests: readonly CandleRequest[], now?: Date): Promise<RunResult<Candle>>`, see [Global functions](GlobalFunctions.md). `Candle`, `CandleRequest`, and `RunResult` are [Shared types](../Shared/GlobalType.md#candle-types).
 
 ## Decisions
 

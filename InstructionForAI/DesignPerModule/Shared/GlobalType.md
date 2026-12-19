@@ -17,11 +17,11 @@ The TypeScript declarations in `backend/Shared/types/` are the source of truth f
 
 ### Analysis result types
 
-Defined in [SentimentResultTypes.ts](../../../backend/Shared/types/analysis-results/SentimentResultTypes.ts) and owned by Shared. Auspex produces the result, The Emperor passes it to Librarium, and Librarium stores and retrieves it.
+Defined in [CompanySentimentBasicResultTypes.ts](../../../backend/Shared/types/analysis-results/CompanySentimentBasicResultTypes.ts) and owned by Shared. Auspex produces the result, The Emperor passes it to Librarium, and Librarium stores and retrieves it.
 
 `SENTIMENTS` is the single list of approved ratings: `"very-optimistic"`, `"optimistic"`, `"neutral"`, `"pessimistic"`, and `"very-pessimistic"`. `Sentiment`, the rating for a company assessment, is derived from it. Code that checks a rating at runtime imports `SENTIMENTS` and keeps no copy: the Auspex call function, Librarium's read check, and Librarium's table rule. A database file created before a change to the list keeps its old table rule.
 
-`SentimentResult` represents a successful assessment for one company and search window. All fields are required.
+`CompanySentimentBasicResult` represents a successful assessment for one company and search window. All fields are required.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -39,20 +39,20 @@ Defined in [SentimentResultTypes.ts](../../../backend/Shared/types/analysis-resu
 
 The approved `rationale` is nonblank text explaining the rating in two or three sentences. It summarizes the material evidence from the search window and connects it to the company's outlook. If a completed search finds no qualifying evidence, the rationale explains why the rating is neutral and the source count is zero.
 
-`AnalysisResult` collects the supported analysis output types. `SentimentResult` is its only member today. Add each new supported result type as a union member when its contract is defined.
+`AnalysisResult` collects the supported analysis output types. `CompanySentimentBasicResult` is its only member today. Add each new supported result type as a union member when its contract is defined.
 
-`AnalysisRunner<TResult extends AnalysisResult>` is the shared function type for predefined Auspex analyses called by The Emperor. A runner takes no arguments and returns `Promise<TResult[]>`. The caller selects the supported result type through `TResult`. For example, `AnalysisRunner<SentimentResult>` returns `Promise<SentimentResult[]>`.
+`AnalysisRunner<TResult extends AnalysisResult>` is the shared function type for predefined Auspex analyses called by The Emperor. A runner takes no arguments and returns `Promise<TResult[]>`. The caller selects the supported result type through `TResult`. For example, `AnalysisRunner<CompanySentimentBasicResult>` returns `Promise<CompanySentimentBasicResult[]>`.
 
 The declarations and the `SENTIMENTS` list take no runtime input and have no return value. Verify them with strict TypeScript checking. Code that constructs a result from external data enforces the timestamp, whole-number, and nonblank-text rules at its input boundary.
 
-`SentimentResultFilters` is the query contract used by The Emperor and Librarium. The UTC timestamps `from` and `to` (`string`, same format as `runAt`) are optional. The API requires both unless `latest` is true and caps every response with a limit. `from` is inclusive, `to` is exclusive, and `from` must be earlier than `to` when both are given. The other fields are optional: `companyId` (`string`), `sector` (`Sector`), `promptId` (`string`), `windowDays` (`number`), `latest` (`boolean`, keeps only the newest row per company and window), and `limit` (positive whole `number`). A range wider than the stored data is valid and returns the results that exist.
+`CompanySentimentBasicResultFilters` is the query contract used by The Emperor and Librarium. The UTC timestamps `from` and `to` (`string`, same format as `runAt`) are optional. The API requires both unless `latest` is true and caps every response with a limit. `from` is inclusive, `to` is exclusive, and `from` must be earlier than `to` when both are given. The other fields are optional: `companyId` (`string`), `sector` (`Sector`), `promptId` (`string`), `windowDays` (`number`), `latest` (`boolean`, keeps only the newest row per company and window), and `limit` (positive whole `number`). A range wider than the stored data is valid and returns the results that exist.
 
 ### Run result types
 
 Defined in [`RunResultTypes.ts`](../../../backend/Shared/types/workflows/RunResultTypes.ts).
 
 - `RunFailure` has two required strings, `companyId` and `reason`. Auspex uses it for the failure outcome of a single provider call.
-- `RunResult<T>` defines two required arrays, `results: T[]` and `failures: RunFailure[]`. Its first caller is the Adeptus Financiorum [`fetchCandleBatch`](../AdeptusFinanciorum/GlobalFunctions.md). The [Auspex sentiment batch](../Auspex/GlobalFunctions.md#inputs-outputs-and-types) returns its successful outcomes as `Promise<SentimentResult[]>`.
+- `RunResult<T>` defines two required arrays, `results: T[]` and `failures: RunFailure[]`. Its first caller is the Adeptus Financiorum [`batchMarketCandle`](../AdeptusFinanciorum/GlobalFunctions.md). The [Auspex sentiment batch](../Auspex/GlobalFunctions.md#inputs-outputs-and-types) returns its successful outcomes as `Promise<CompanySentimentBasicResult[]>`.
 
 ### Candle types
 
@@ -104,20 +104,20 @@ Which run applies to a candle is defined in [Communication](../Librarium/Communi
 
 ### News types
 
-Defined in [NewsTypes.ts](../../../backend/Shared/types/news/NewsTypes.ts) and owned by Shared. Auspex produces `RawNewsItem` values, validates them and adds their full text, The Emperor passes them on, and Librarium stores them. See [Auspex Global functions](../Auspex/GlobalFunctions.md#run-a-news-batch).
+Defined in [NewsTypes.ts](../../../backend/Shared/types/news/NewsTypes.ts) and owned by Shared. Auspex produces `NewsItemRaw` values, validates them and adds their full text, The Emperor passes them on, and Librarium stores them. See [Auspex Global functions](../Auspex/GlobalFunctions.md#run-a-news-batch).
 
-`NEWS_FETCH_STATUSES` is the single list of outcomes when fetching the full text of an item: `direct` (plain HTTP request), `deepseek_fetch` (provider fetch fallback), `paywall`, `blocked`, `not_found` (HTTP 404, often an invented URL), and `error`. `NewsFetchStatus` is derived from it.
+`NEWS_ITEM_FETCH_STATUSES` is the single list of outcomes when fetching the full text of an item: `direct` (plain HTTP request), `deepseek_fetch` (provider fetch fallback), `paywall`, `blocked`, `not_found` (HTTP 404, often an invented URL), and `error`. `NewsItemFetchStatus` is derived from it.
 
-`NEWS_PUBLISHED_PRECISIONS` is the list `minute`, `day`, and `NewsPublishedPrecision` is derived from it.
+`NEWS_ITEM_PUBLISHED_PRECISIONS` is the list `minute`, `day`, and `NewsItemPublishedPrecision` is derived from it.
 
-`RawNewsItem` is one item read from the provider answer, with its publication time already converted to UTC. All fields are required.
+`NewsItemRaw` is one item read from the provider answer, with its publication time already converted to UTC. All fields are required.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `title` | `string` | Headline. |
 | `url` | `string` | URL as given, not yet normalised. |
 | `publishedAt` | `string` | UTC publication timestamp, `YYYY-MM-DDTHH:mm:ss.sssZ`. |
-| `publishedPrecision` | `NewsPublishedPrecision` | `minute` when the source gave a time and zone. `day` when it gave only a date, stored at 12:00 UTC. |
+| `publishedPrecision` | `NewsItemPublishedPrecision` | `minute` when the source gave a time and zone. `day` when it gave only a date, stored at 12:00 UTC. |
 | `source` | `string` | Name of the outlet or author. |
 | `sourceType` | `SourceType` | Kind of source, from the [source type list](ValueList.md#call-types-and-source-types). |
 | `summaryEn` | `string` | Summary in English. |
@@ -125,7 +125,7 @@ Defined in [NewsTypes.ts](../../../backend/Shared/types/news/NewsTypes.ts) and o
 | `companyIds` | `string[]` | IDs of the companies the item mentions. |
 | `sector` | `Sector` | The single sector the item is filed under. |
 
-`StoredNews` is `RawNewsItem` after validation and storage. It keeps every field above and adds the following.
+`NewsItemStored` is `NewsItemRaw` after validation and storage. It keeps every field above and adds the following.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -133,13 +133,13 @@ Defined in [NewsTypes.ts](../../../backend/Shared/types/news/NewsTypes.ts) and o
 | `normalizedUrl` | `string` | URL without `utm_*` parameters and `#fragment`. Unique in storage: a second item with the same value is ignored. |
 | `queriedCompanyId` | `string \| null` | Company the call was made for. `null` when the call targeted a sector. It differs from `companyIds`, which lists the companies the article mentions. |
 | `fullText` | `string \| null` | Full article text. `null` when it could not be fetched. The summary and URL are always stored. |
-| `fetchStatus` | `NewsFetchStatus` | How `fullText` was obtained, or why it is missing. |
+| `fetchStatus` | `NewsItemFetchStatus` | How `fullText` was obtained, or why it is missing. |
 | `fetchError` | `string \| null` | Error message when the fetch failed. |
 | `collectedAt` | `string` | UTC collection timestamp, `YYYY-MM-DDTHH:mm:ss.sssZ`. |
 
-`CleanNewsItem` is a `RawNewsItem` that passed validation, plus `normalizedUrl`. `NewNews` is `StoredNews` without `id`: an item ready to store.
+`NewsItemClean` is a `NewsItemRaw` that passed validation, plus `normalizedUrl`. `NewsItemNew` is `NewsItemStored` without `id`: an item ready to store.
 
-`NewsCollection` is the outcome for one company, passed from Auspex to The Emperor. All fields are required.
+`CompanyNewsCollectionResult` is the outcome for one company, passed from Auspex to The Emperor. All fields are required.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -147,20 +147,20 @@ Defined in [NewsTypes.ts](../../../backend/Shared/types/news/NewsTypes.ts) and o
 | `sector` | `Sector` | Sector whose prompt was used. |
 | `ok` | `boolean` | Whether the collection succeeded. |
 | `errorMessage` | `string \| null` | Reason of a failure. |
-| `items` | `NewNews[]` | Items ready to store. Empty on failure. |
-| `details` | `NewsCallDetails` | Counters. `insertedCount` is 0 until The Emperor has saved the items. |
+| `items` | `NewsItemNew[]` | Items ready to store. Empty on failure. |
+| `details` | `CompanyNewsCollectionCallDetails` | Counters. `insertedCount` is 0 until The Emperor has saved the items. |
 | `flaggedTexts` | `{ url: string; overlap: number }[]` | The doubtful texts, for The Emperor to print. Not stored. |
 | `runAt` | `string` | UTC time of the provider call. |
 
-`NewsCallDetails` holds the counters of one news call, stored in the `details` of its [call log](#call-log-types) entry: `dateFrom` and `dateTo` (`string`), and the whole numbers `receivedCount`, `rejectedTypeCount`, `rejectedDateCount`, `rejectedUrlCount`, `duplicateCount`, `insertedCount`, `fullTextMissingCount` (rejected texts included), `dateMismatchCount` (items whose page date differs from DeepSeek's by more than one day, including those then dropped), and `textFlaggedCount` (kept texts that share little with their summary).
+`CompanyNewsCollectionCallDetails` holds the counters of one news call, stored in the `details` of its [call log](#call-log-types) entry: `dateFrom` and `dateTo` (`string`), and the whole numbers `receivedCount`, `rejectedTypeCount`, `rejectedDateCount`, `rejectedUrlCount`, `duplicateCount`, `insertedCount`, `fullTextMissingCount` (rejected texts included), `dateMismatchCount` (items whose page date differs from DeepSeek's by more than one day, including those then dropped), and `textFlaggedCount` (kept texts that share little with their summary).
 
 ### Daily news sentiment types
 
-Defined in [DailyNewsSentimentTypes.ts](../../../backend/Shared/types/analysis-results/DailyNewsSentimentTypes.ts) and owned by Shared. Built with the [table](../Librarium/TableBuilder.md#daily-news-sentiment-table), the [Auspex call](../Auspex/CallFunctions.md#daily-news-call) and [batch](../Auspex/GlobalFunctions.md#run-a-daily-news-batch), the Librarium [functions](../Librarium/Communication.md#daily-news-sentiment), and the Emperor [script](../TheEmperor/Scripts.md#daily-news-sentiment-script); not yet run with the real DeepSeek API.
+Defined in [CompanySentimentNewsResultTypes.ts](../../../backend/Shared/types/analysis-results/CompanySentimentNewsResultTypes.ts) and owned by Shared. Built with the [table](../Librarium/TableBuilder.md#daily-news-sentiment-table), the [Auspex call](../Auspex/CallFunctions.md#daily-news-call) and [batch](../Auspex/GlobalFunctions.md#run-a-daily-news-batch), the Librarium [functions](../Librarium/Communication.md#daily-news-sentiment), and the Emperor [script](../TheEmperor/Scripts.md#daily-news-sentiment-script); not yet run with the real DeepSeek API.
 
-`DailyNewsSentimentInput` is what Auspex receives for one company and day: `company` (`Company`), `day` (`string`, UTC `YYYY-MM-DD`), and `articles` (`StoredNews[]`).
+`CompanySentimentNewsInput` is what Auspex receives for one company and day: `company` (`Company`), `day` (`string`, UTC `YYYY-MM-DD`), and `articles` (`NewsItemStored[]`).
 
-`DailyNewsSentiment` is the stored rating. All fields are required.
+`CompanySentimentNewsResult` is the stored rating. All fields are required.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -191,7 +191,7 @@ Defined in [CallLogTypes.ts](../../../backend/Shared/types/workflows/CallLogType
 | `sector` | `Sector \| null` | Sector the call targeted. At least one of `companyId` and `sector` is set. |
 | `ok` | `boolean` | Whether the call succeeded. |
 | `errorMessage` | `string \| null` | Error message when it failed. |
-| `details` | `Record<string, number \| string>` | Counters and values specific to the call type, such as `NewsCallDetails`. |
+| `details` | `Record<string, number \| string>` | Counters and values specific to the call type, such as `CompanyNewsCollectionCallDetails`. |
 
 The declarations and lists take no runtime input and return nothing. They are checked by the strict TypeScript check (`npm run typecheck`).
 

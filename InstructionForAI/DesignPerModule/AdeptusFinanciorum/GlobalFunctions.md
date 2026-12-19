@@ -5,11 +5,11 @@ Module: [Adeptus Financiorum](AdeptusFinanciorum.md)
 
 ## Purpose and scope
 
-Run a batch of candle requests. File: `fetchCandleBatch.ts`.
+Run a batch of candle requests. File: `batchMarketCandle.ts`.
 
 ## Inputs, outputs, and types
 
-`fetchCandleBatch(requests: readonly CandleRequest[], now?: Date): Promise<RunResult<Candle>>`. The types are [Shared types](../Shared/GlobalType.md#candle-types). `now` defaults to the current time and exists for tests.
+`batchMarketCandle(requests: readonly CandleRequest[], now?: Date): Promise<RunResult<Candle>>`. The types are [Shared types](../Shared/GlobalType.md#candle-types). `now` defaults to the current time and exists for tests.
 
 ## Logic and behavior
 
@@ -23,7 +23,7 @@ Requests run one at a time, with a short pause of about 300–600 ms between Yah
 
 ## Verification
 
-Offline tests in [`fetchCandleBatch.test.ts`](../../../backend/AdeptusFinanciorum/GlobalFunctions/tests/fetchCandleBatch.test.ts): empty input, several companies, and one mocked failing company that is reported while the others are returned.
+Offline tests in [`batchMarketCandle.test.ts`](../../../backend/AdeptusFinanciorum/GlobalFunctions/tests/batchMarketCandle.test.ts): empty input, several companies, and one mocked failing company that is reported while the others are returned.
 
 ## Open decisions
 

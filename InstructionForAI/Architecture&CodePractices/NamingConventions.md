@@ -40,6 +40,7 @@ The vocabulary is open: the owner extends it (see Rules).
 | Window | `1d`, `7d` | time window of an aggregate. After Variant, before Role. New windows use number + unit (`h`, `d`). |
 | Role | `Result`, `Input`, `Filters` | stored output / input / filter |
 | Role | `Row` | one row of a table. Types only. Never in a table name. |
+| State | `Raw`, `Clean`, `Stored`, `New`, `Pending` | stage of an item, placed right after Subject |
 
 ## Casing
 

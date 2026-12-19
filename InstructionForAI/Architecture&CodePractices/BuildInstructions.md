@@ -15,7 +15,7 @@ Follow the scope rules in [AGENTS.md](../../AGENTS.md) and use the existing cont
 - Use strict TypeScript for new backend and frontend code. Start each project-authored TypeScript file, including tests and `.tsx`, with a one-sentence English comment before imports that explains the file's purpose.
 - Give each file one clear responsibility. Use descriptive names and explicit parameter and return types for exported functions. Let TypeScript infer obvious local types.
 - Treat data read from files or APIs as `unknown` until checked. Use the existing JSON Schema when it defines the data. Avoid `any`.
-- Tests live in a `tests/` sub-folder of the folder that holds the code they test, never next to the source file. Example: `Auspex/CallFunctions/tests/callDeepSeekDailyNews.test.ts`.
+- Tests live in a `tests/` sub-folder of the folder that holds the code they test, never next to the source file. Example: `Auspex/CallFunctions/tests/callCompanySentimentNews.test.ts`.
 
 ## Type ownership
 

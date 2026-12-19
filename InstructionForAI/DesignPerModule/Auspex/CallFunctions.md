@@ -9,8 +9,8 @@ Each analysis call takes one prompt, one company, and one time window and return
 
 ## Inputs, outputs, and types
 
-- [`callDeepSeekSentiment`](../../../backend/Auspex/CallFunctions/callDeepSeekSentiment.ts) takes `promptId: string`, one [`Company`](../Shared/GlobalType.md#company), and `windowDays: number`, a positive whole number. `promptId` has the form `<sector>.sentiment`, where `<sector>` is a value of `SECTORS` ([Value List](../Shared/ValueList.md)). Any [prompt](Prompts.md) file in `backend/Auspex/Prompts/SentimentAnalysis/` that follows this naming works without a code change.
-- Returns `Promise<SentimentCallOutcome>`. The outcome is `{ ok: true; result: SentimentResult }` or `{ ok: false; failure: RunFailure }`. Both shared result types are defined in [GlobalType](../Shared/GlobalType.md).
+- [`callCompanySentimentBasic`](../../../backend/Auspex/CallFunctions/callCompanySentimentBasic.ts) takes `promptId: string`, one [`Company`](../Shared/GlobalType.md#company), and `windowDays: number`, a positive whole number. `promptId` has the form `<sector>.sentiment`, where `<sector>` is a value of `SECTORS` ([Value List](../Shared/ValueList.md)). Any [prompt](Prompts.md) file in `backend/Auspex/Prompts/SentimentAnalysis/` that follows this naming works without a code change.
+- Returns `Promise<SentimentCallOutcome>`. The outcome is `{ ok: true; result: CompanySentimentBasicResult }` or `{ ok: false; failure: RunFailure }`. Both shared result types are defined in [GlobalType](../Shared/GlobalType.md).
 
 ## Logic and behavior
 
@@ -20,13 +20,13 @@ Each analysis call takes one prompt, one company, and one time window and return
 
 ## News call
 
-[`callDeepSeekNews`](../../../backend/Auspex/CallFunctions/callDeepSeekNews.ts) takes `promptId: string` (`<sector>.news`), one [`Company`](../Shared/GlobalType.md#company), `dateFrom: string`, and `dateTo: string` (`YYYY-MM-DD`, both included). It returns `{ ok: true; items: RawNewsItem[]; rejectedTypeCount: number; runAt: string }` or `{ ok: false; failure: RunFailure }`.
+[`callCompanyNewsCollection`](../../../backend/Auspex/CallFunctions/callCompanyNewsCollection.ts) takes `promptId: string` (`<sector>.news`), one [`Company`](../Shared/GlobalType.md#company), `dateFrom: string`, and `dateTo: string` (`YYYY-MM-DD`, both included). It returns `{ ok: true; items: NewsItemRaw[]; rejectedTypeCount: number; runAt: string }` or `{ ok: false; failure: RunFailure }`.
 
 It loads the [prompt](Prompts.md), appends the [response format](NewsPromptWriting.md#runtime-response-format), asks DeepSeek through [`askDeepSeek`](Helpers.md#ask-deepseek), and adds the queried company to the `companyIds` of every item. The format asks for a publication time with its zone, or the date alone, and [`readNewsItems`](NewsHelpers.md) converts it to UTC.
 
 ## Daily news call
 
-[`callDeepSeekDailyNews`](../../../backend/Auspex/CallFunctions/callDeepSeekDailyNews.ts) takes one [`DailyNewsSentimentInput`](../Shared/GlobalType.md#daily-news-sentiment-types) and returns `{ ok: true; result: DailyNewsSentiment }` or `{ ok: false; failure: RunFailure }`.
+[`callCompanySentimentNews`](../../../backend/Auspex/CallFunctions/callCompanySentimentNews.ts) takes one [`CompanySentimentNewsInput`](../Shared/GlobalType.md#daily-news-sentiment-types) and returns `{ ok: true; result: CompanySentimentNewsResult }` or `{ ok: false; failure: RunFailure }`.
 
 It loads the sector prompt `<sector>.dailynews` (see [Prompts](Prompts.md#daily-news-prompts)), builds the prompt with [`buildDailyNewsPrompt`](Helpers.md#daily-news-prompt), and asks DeepSeek through [`askDeepSeek`](Helpers.md#ask-deepseek) **without web search**: the model rates only the articles it is given. The answer is `{"score": integer -2 to 2, "rationale": nonblank text}`; any other score or a blank rationale fails the call. The score becomes a sentiment word with the shared `SENTIMENT_SCORES` (-2 very-pessimistic, -1 pessimistic, 0 neutral, 1 optimistic, 2 very-optimistic). `latestCollectedAt` is the latest `collectedAt` of the articles sent; `articleCount` is the number of articles sent; `provider` is `deepseek`, `model` the configured model, `runAt` the call time.
 
@@ -37,7 +37,7 @@ It loads the sector prompt `<sector>.dailynews` (see [Prompts](Prompts.md#daily-
 
 ## Verification
 
-- Verify that a valid provider response produces a complete `SentimentResult` with its rationale and call metadata.
+- Verify that a valid provider response produces a complete `CompanySentimentBasicResult` with its rationale and call metadata.
 - For each default search window, verify that the request carries the exact UTC bounds and that `runAt` matches the upper bound.
 - Verify that a company in two sectors uses each requested sector's prompt and result metadata.
 - Verify that an unknown sector, a non-`sentiment` analysis type, an identifier with extra parts, a missing prompt file, a mismatched front matter, and a company from another sector each produce a per-company failure before any network request.

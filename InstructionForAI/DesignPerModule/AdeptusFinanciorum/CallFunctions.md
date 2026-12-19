@@ -5,11 +5,11 @@ Module: [Adeptus Financiorum](AdeptusFinanciorum.md)
 
 ## Purpose and scope
 
-Fetch the candles of one company and one interval from Yahoo Finance. File: `fetchYahooCandles.ts`.
+Fetch the candles of one company and one interval from Yahoo Finance. File: `fetchMarketCandle.ts`.
 
 ## Inputs, outputs, and types
 
-`fetchYahooCandles(request: CandleRequest, now: Date): Promise<Candle[]>`. Both types are [Shared candle types](../Shared/GlobalType.md#candle-types).
+`fetchMarketCandle(request: CandleRequest, now: Date): Promise<Candle[]>`. Both types are [Shared candle types](../Shared/GlobalType.md#candle-types).
 
 ## Logic and behavior
 
@@ -28,7 +28,7 @@ Any library or data error throws: unknown symbol, network failure, HTTP 429 (too
 
 ## Verification
 
-Offline tests with a fake network (`globalThis.fetch`), in [`fetchCandleBatch.test.ts`](../../../backend/AdeptusFinanciorum/GlobalFunctions/tests/fetchCandleBatch.test.ts): the dates and options sent for a request with no `from`, a recent `from`, and a `from` older than 727 days; a library error is thrown to the caller.
+Offline tests with a fake network (`globalThis.fetch`), in [`batchMarketCandle.test.ts`](../../../backend/AdeptusFinanciorum/GlobalFunctions/tests/batchMarketCandle.test.ts): the dates and options sent for a request with no `from`, a recent `from`, and a `from` older than 727 days; a library error is thrown to the caller.
 
 ## Open decisions
 

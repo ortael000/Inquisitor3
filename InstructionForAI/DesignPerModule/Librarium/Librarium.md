@@ -26,7 +26,7 @@ The local database stores sentiment results, market candles, company market sent
 
 ## Dependencies
 
-- Uses: GlobalType from Shared, including the `SENTIMENTS`, `CANDLE_INTERVALS`, `NEWS_FETCH_STATUSES`, and `NEWS_PUBLISHED_PRECISIONS` lists, and the `SECTORS`, `CALL_TYPES`, and `SOURCE_TYPES` lists from Value List. The lists are read at runtime to check values.
+- Uses: GlobalType from Shared, including the `SENTIMENTS`, `CANDLE_INTERVALS`, `NEWS_ITEM_FETCH_STATUSES`, and `NEWS_ITEM_PUBLISHED_PRECISIONS` lists, and the `SECTORS`, `CALL_TYPES`, and `SOURCE_TYPES` lists from Value List. The lists are read at runtime to check values.
 - External: SQLite through Node's built-in `node:sqlite`. The project requires Node.js 24 or later, as stated in the root README. The sentiment storage workflow was first verified on Node 22.17.1, before the latest changes.
 
 ## Open decisions

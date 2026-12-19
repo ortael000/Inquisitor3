@@ -5,11 +5,11 @@ Module: [Adeptus Financiorum](AdeptusFinanciorum.md)
 
 ## Purpose and scope
 
-The public entry point of Adeptus Financiorum for The Emperor. It exports [`fetchCandleBatch`](GlobalFunctions.md) and nothing else.
+The public entry point of Adeptus Financiorum for The Emperor. It exports [`batchMarketCandle`](GlobalFunctions.md) and nothing else.
 
 ## Inputs, outputs, and types
 
-`fetchCandleBatch(requests: readonly CandleRequest[], now?: Date): Promise<RunResult<Candle>>`. See [Global functions](GlobalFunctions.md) for the contract.
+`batchMarketCandle(requests: readonly CandleRequest[], now?: Date): Promise<RunResult<Candle>>`. See [Global functions](GlobalFunctions.md) for the contract.
 
 ## Logic and behavior
 

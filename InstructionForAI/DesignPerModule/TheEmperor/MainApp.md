@@ -13,7 +13,7 @@ Five read-only routes, all GET:
 
 - `/api/health` returns `{ "status": "ok" }`.
 - `/api/companies` returns the Shared `Company[]` list. `/api/sectors` returns the Shared `Sector[]` list.
-- `/api/sentiment-results` takes [`SentimentResultFilters`](../Shared/GlobalType.md#analysis-result-types) as query parameters and returns a JSON `SentimentResult[]` with status 200.
+- `/api/sentiment-results` takes [`CompanySentimentBasicResultFilters`](../Shared/GlobalType.md#analysis-result-types) as query parameters and returns a JSON `CompanySentimentBasicResult[]` with status 200.
 - `/api/company-market-sentiment-data-rows` takes [`CompanyMarketSentimentDataRowFilters`](../Shared/GlobalType.md#company-market-sentiment-data-row-types) (`companyId`, `sector`, `from`, `to`, `latest`, `limit`) and returns a JSON `CompanyMarketSentimentDataRow[]`, newest candle first, with a nullable `sentimentBasic7d` score. `from` and `to` filter the candle time (`startAt`) and are required unless `latest=true`, which returns the newest candle of each company. `limit` works as below. Any other filter returns 400.
 
 For `/api/sentiment-results`:
@@ -26,7 +26,7 @@ For `/api/sentiment-results`:
 
 ## Logic and behavior
 
-The API initializes the Librarium schema at startup, before listening. [`Server.ts`](../../../backend/TheEmperor/MainApp/Server.ts) listens on `HOST:PORT` (default `127.0.0.1:3000`) and calls `findSentimentResults` and `findCompanyMarketSentimentDataRows` against the same SQLite path the research scripts use. Both read `HOST`, `PORT`, and `DATA_DIR` through [`emperorConfig.ts`](../../../backend/TheEmperor/Config/emperorConfig.ts); the database is `librarium.sqlite` in `DATA_DIR` (default `backend/Librarium/Database`). Its `createMainAppServer(databasePath: string): Server` function returns a Node HTTP server before it starts listening, so verification can supply a disposable database.
+The API initializes the Librarium schema at startup, before listening. [`Server.ts`](../../../backend/TheEmperor/MainApp/Server.ts) listens on `HOST:PORT` (default `127.0.0.1:3000`) and calls `findCompanySentimentBasicResult` and `findCompanyMarketSentimentDataRows` against the same SQLite path the research scripts use. Both read `HOST`, `PORT`, and `DATA_DIR` through [`emperorConfig.ts`](../../../backend/TheEmperor/Config/emperorConfig.ts); the database is `librarium.sqlite` in `DATA_DIR` (default `backend/Librarium/Database`). Its `createMainAppServer(databasePath: string): Server` function returns a Node HTTP server before it starts listening, so verification can supply a disposable database.
 
 The response is ordered newest first, with an empty array when nothing matches. Unknown, repeated, missing required, or invalid parameters return 400. An unknown path returns 404, and a method other than GET or OPTIONS returns 405. Requests from `http://localhost` or `http://127.0.0.1` on any port get CORS headers, and OPTIONS returns 204. A failed database read returns 500 and logs the cause locally.
 
