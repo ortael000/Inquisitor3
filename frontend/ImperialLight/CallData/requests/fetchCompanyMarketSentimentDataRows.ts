@@ -1,16 +1,16 @@
-// Requests the global analysis rows of one company, splitting any request the API may have cut.
-import type { GlobalAnalysisRow } from "../../../../backend/Shared/types/analysis-datasets/GlobalAnalysisRowTypes.ts";
+// Requests the company market sentiment data rows of one company, splitting any request the API may have cut.
+import type { CompanyMarketSentimentDataRow } from "../../../../backend/Shared/types/analysis-datasets/CompanyMarketSentimentDataRowTypes.ts";
 import type { DateRangeType } from "../../types/explorerTypes.ts";
 import getJson from "../helpers/getJson.ts";
 
-/** The API maximum for /api/global-analysis-rows. */
+/** The API maximum for /api/company-market-sentiment-data-rows. */
 export const ROWS_LIMIT = 50_000;
 
 const HOUR_MS = 60 * 60 * 1000;
 
-type FetchSliceType = (range: DateRangeType) => Promise<GlobalAnalysisRow[]>;
+type FetchSliceType = (range: DateRangeType) => Promise<CompanyMarketSentimentDataRow[]>;
 
-function isRow(item: unknown): item is GlobalAnalysisRow {
+function isRow(item: unknown): item is CompanyMarketSentimentDataRow {
   if (typeof item !== "object" || item === null) return false;
   const record = item as Record<string, unknown>;
   return (
@@ -32,7 +32,7 @@ export async function collectRowsInSlices(
   fetchSlice: FetchSliceType,
   range: DateRangeType,
   limit: number,
-): Promise<GlobalAnalysisRow[]> {
+): Promise<CompanyMarketSentimentDataRow[]> {
   const rows = await fetchSlice(range);
   if (rows.length < limit) return rows;
 
@@ -49,19 +49,19 @@ export async function collectRowsInSlices(
   return [...later, ...earlier];
 }
 
-export default async function fetchGlobalAnalysisRows(
+export default async function fetchCompanyMarketSentimentDataRows(
   companyId: string,
   range: DateRangeType,
   signal?: AbortSignal,
-): Promise<GlobalAnalysisRow[]> {
+): Promise<CompanyMarketSentimentDataRow[]> {
   const fetchSlice: FetchSliceType = async (slice) => {
     const body = await getJson(
-      "/api/global-analysis-rows",
+      "/api/company-market-sentiment-data-rows",
       { companyId, from: slice.from, to: slice.to, limit: ROWS_LIMIT },
       signal,
     );
     if (!Array.isArray(body) || !body.every(isRow)) {
-      throw new Error("The rows response does not match the GlobalAnalysisRow type");
+      throw new Error("The rows response does not match the CompanyMarketSentimentDataRow type");
     }
     return body;
   };

@@ -74,13 +74,13 @@ Each sector script runs `backend/TheEmperor/Scripts/sentiment/runSectorAnalysis.
 
 `npm run run:market` updates the hourly and daily candles of every company from Yahoo Finance (no key needed; about a minute). `npm run run:market -- --company <companyId>` updates one, and adding `--full` reloads that company's history (727 days). Candles are stored in the `market_candles` table of `librarium.sqlite`. See the [script design](InstructionForAI/DesignPerModule/TheEmperor/Scripts.md#market-data-script).
 
-## Build the global analysis rows
+## Build the company market sentiment data rows
 
-Sentiment research uses one 7-day window by default (run it daily). Results stored earlier with 1-, 3-, and 14-day windows stay readable through the `windowDays` filter of the API, but no 7-day history exists before the first 7-day run. After updating market data or running sentiment, `npm run run:global-analysis` fills the `global_analysis_rows` table: one row per 1h candle with its daily volume, the 7-day sentiment score (-2 to 2, empty when no run exists yet), and the sector. It recomputes only the recent gap. `npm run run:global-analysis -- --company <companyId>` limits it to one company, and `--full` rebuilds from scratch, for example after `run:market --full` or a sentiment backfill. See the [script design](InstructionForAI/DesignPerModule/TheEmperor/Scripts.md#global-analysis-rows-script).
+Sentiment research uses one 7-day window by default (run it daily). Results stored earlier with 1-, 3-, and 14-day windows stay readable through the `windowDays` filter of the API, but no 7-day history exists before the first 7-day run. After updating market data or running sentiment, `npm run run:global-analysis` fills the `company_market_sentiment_data_table` table: one row per 1h candle with its daily volume, the 7-day sentiment score (-2 to 2, empty when no run exists yet), and the sector. It recomputes only the recent gap. `npm run run:global-analysis -- --company <companyId>` limits it to one company, and `--full` rebuilds from scratch, for example after `run:market --full` or a sentiment backfill. See the [script design](InstructionForAI/DesignPerModule/TheEmperor/Scripts.md#company-market-sentiment-data-rows-script).
 
 To try a longer 7-day history, point `DATA_DIR` to a copy of the database (such as `backend/Librarium/Database-test`) in which 14-day results were copied as 7-day results under the provider `test-14j-en-7j`. That data is artificial; to undo, delete the copy's folder.
 
-Read the merged rows through `GET /api/global-analysis-rows`. It accepts `companyId`, `sector`, `from`, `to`, `latest`, and `limit`. The time bounds filter the candle start. Use both UTC bounds or request `latest=true` to get the newest candle per company. See the [API contract](InstructionForAI/DesignPerModule/TheEmperor/MainApp.md#inputs-outputs-and-types).
+Read the merged rows through `GET /api/company-market-sentiment-data-rows`. It accepts `companyId`, `sector`, `from`, `to`, `latest`, and `limit`. The time bounds filter the candle start. Use both UTC bounds or request `latest=true` to get the newest candle per company. See the [API contract](InstructionForAI/DesignPerModule/TheEmperor/MainApp.md#inputs-outputs-and-types).
 
 ## Query stored sentiment
 

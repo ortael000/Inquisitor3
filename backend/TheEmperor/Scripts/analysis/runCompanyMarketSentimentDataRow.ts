@@ -1,6 +1,6 @@
-// Reads the command-line options and refreshes the stored global analysis rows.
+// Reads the command-line options and refreshes the stored company market sentiment data rows.
 import { parseArgs } from "node:util";
-import { refreshGlobalAnalysisRows } from "../../../Librarium/Communication/refreshGlobalAnalysisRows.ts";
+import { refreshCompanyMarketSentimentDataRows } from "../../../Librarium/Communication/refreshCompanyMarketSentimentDataRow.ts";
 import { initializeLibrarium } from "../../../Librarium/DatabaseInit/InitializeLibrarium.ts";
 import { COMPANIES } from "../../../Shared/ValueList/Companies.ts";
 import { getDatabasePath } from "../../Config/emperorConfig.ts";
@@ -18,9 +18,9 @@ try {
 
   const databasePath = getDatabasePath();
   initializeLibrarium(databasePath);
-  const rowCount = refreshGlobalAnalysisRows(databasePath, { companies, overlapDays: CANDLE_OVERLAP_DAYS, full });
-  console.log(`Global analysis rows: ${rowCount} written.`);
+  const rowCount = refreshCompanyMarketSentimentDataRows(databasePath, { companies, overlapDays: CANDLE_OVERLAP_DAYS, full });
+  console.log(`Company market sentiment data rows: ${rowCount} written.`);
 } catch (error) {
-  console.error("Global analysis rows refresh failed:", error instanceof Error ? error.message : error);
+  console.error("Company market sentiment data rows refresh failed:", error instanceof Error ? error.message : error);
   process.exitCode = 1;
 }

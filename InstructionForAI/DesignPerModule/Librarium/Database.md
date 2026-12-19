@@ -1,6 +1,6 @@
 # The Database (Librarium)
 
-Status: Tested · Scope: all Librarium tables (sentiment results, market candles, global analysis rows, news, call log, daily news sentiment) · Workbook ID: LIB-01 · Folder: `backend/Librarium/Database/`
+Status: Tested · Scope: all Librarium tables (sentiment results, market candles, company market sentiment data rows, news, call log, daily news sentiment) · Workbook ID: LIB-01 · Folder: `backend/Librarium/Database/`
 Module: [Librarium](Librarium.md)
 
 ## Purpose and scope

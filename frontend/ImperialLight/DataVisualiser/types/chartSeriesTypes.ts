@@ -1,4 +1,4 @@
-// Defines the series that the market chart draws, built from global analysis rows.
+// Defines the series that the market chart draws, built from company market sentiment data rows.
 import type { UTCTimestamp } from "lightweight-charts";
 
 export interface CandlePointType {
@@ -17,6 +17,7 @@ export interface ValuePointType {
 
 export interface ChartSeriesType {
   candles: CandlePointType[];
-  dailyVolume: ValuePointType[];
-  sentiment7d: ValuePointType[];
+  volumeDaily: ValuePointType[];
+  sentimentBasic7d: ValuePointType[];
+  sentimentNews1d: ValuePointType[];
 }

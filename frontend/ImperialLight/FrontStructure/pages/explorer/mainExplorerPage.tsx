@@ -3,7 +3,7 @@ import { Button } from "@mantine/core";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { buildDefaultDays } from "../../../CallData/helpers/buildDateRange.ts";
 import useCompanies from "../../../CallData/queries/useCompanies.ts";
-import useGlobalAnalysisRows from "../../../CallData/queries/useGlobalAnalysisRows.ts";
+import useCompanyMarketSentimentDataRows from "../../../CallData/queries/useCompanyMarketSentimentDataRows.ts";
 import useSectors from "../../../CallData/queries/useSectors.ts";
 import toChartSeries from "../../../DataVisualiser/helpers/toChartSeries.ts";
 import MarketChart from "../../../DataVisualiser/marketChart/marketChart.tsx";
@@ -83,7 +83,7 @@ export default function MainExplorerPage() {
   const { filters, setFilters } = useExplorerFilters();
   const sectorsQuery = useSectors();
   const companiesQuery = useCompanies();
-  const rowsQuery = useGlobalAnalysisRows(filters.companyId, filters.days);
+  const rowsQuery = useCompanyMarketSentimentDataRows(filters.companyId, filters.days);
   const series = useMemo(() => (rowsQuery.data === undefined ? null : toChartSeries(rowsQuery.data)), [rowsQuery.data]);
   const company = companiesQuery.data?.find((item) => item.companyId === filters.companyId);
 
@@ -147,7 +147,7 @@ export default function MainExplorerPage() {
           <StateBlock
             kind="pick"
             title="Pick a company to see its chart"
-            text="Choose a sector, then a company. You will see hourly candles, daily volume and the sentiment of three time windows."
+            text="Choose a sector, then a company. You will see hourly candles, daily volume, the 7-day sentiment and the daily news sentiment."
           />
         )}
         {rowsQuery.isFetching && series === null && <div className="explorerSkeleton" role="status" aria-label="Loading the chart" />}
@@ -158,7 +158,7 @@ export default function MainExplorerPage() {
           <figure className="explorerPageFigure">
             <MarketChart series={series} theme={layout.chartTheme} />
             <figcaption className="explorerPageCaption">
-              Hourly candles, daily volume, and the sentiment scores of the 1-day, 3-day and 14-day windows.
+              Hourly candles, daily volume, and the 7-day and daily news sentiment scores.
             </figcaption>
           </figure>
         )}

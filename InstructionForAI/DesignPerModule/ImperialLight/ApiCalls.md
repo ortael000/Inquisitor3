@@ -17,9 +17,9 @@ Base URL: `http://127.0.0.1:3000` locally (`HOST` and `PORT` change it). Every r
 | `/api/companies` | `Company[]` | None. |
 | `/api/sectors` | `Sector[]` | None. |
 | `/api/sentiment-results` | `SentimentResult[]`, newest run first | See below. |
-| `/api/global-analysis-rows` | `GlobalAnalysisRow[]`, newest candle first | See below. |
+| `/api/company-market-sentiment-data-rows` | `CompanyMarketSentimentDataRow[]`, newest candle first | See below. |
 
-Types are defined in Shared: [`SentimentResult` and filters](../Shared/GlobalType.md#analysis-result-types), [`GlobalAnalysisRow`](../Shared/GlobalType.md#global-analysis-row-types).
+Types are defined in Shared: [`SentimentResult` and filters](../Shared/GlobalType.md#analysis-result-types), [`CompanyMarketSentimentDataRow`](../Shared/GlobalType.md#company-market-sentiment-data-row-types).
 
 ### Parameters of `/api/sentiment-results`
 
@@ -33,9 +33,9 @@ Types are defined in Shared: [`SentimentResult` and filters](../Shared/GlobalTyp
 | `windowDays` | No | Positive whole number. Collection defaults to `1`, `3`, and `14`. |
 | `limit` | No | Positive whole number. Default 1000, maximum 5000. |
 
-### Parameters of `/api/global-analysis-rows`
+### Parameters of `/api/company-market-sentiment-data-rows`
 
-Same as above without `promptId` and `windowDays`, with `from` and `to` filtering the candle start (`startAt`), `latest=true` keeping the newest candle per company, and a `limit` maximum of 50,000. The response includes `sentiment1d`, `sentiment3d`, and `sentiment14d`. A missing score is `null`.
+Same as above without `promptId` and `windowDays`, with `from` and `to` filtering the candle start (`startAt`), `latest=true` keeping the newest candle per company, and a `limit` maximum of 50,000. The response includes `sentimentBasic7d` and `sentimentNews1d` (always `null` until it is loaded). A missing score is `null`.
 
 ## Rules for every route
 
@@ -59,7 +59,7 @@ The body is always `{ "error": "<message>" }`.
 
 The API cuts a result at `limit` rows, newest first, and gives no sign that rows are missing. A response with exactly `limit` rows may be incomplete. To get everything, split the range into non-overlapping `from` and `to` slices, request each, and join the results. Slices do not overlap because `from` is inclusive and `to` is exclusive. If a slice returns exactly `limit` rows, split it further.
 
-For `/api/global-analysis-rows`, a company has about 7 rows per trading day, about 1,800 a year, so one request of 50,000 covers decades of one company or about a year of 28.
+For `/api/company-market-sentiment-data-rows`, a company has about 7 rows per trading day, about 1,800 a year, so one request of 50,000 covers decades of one company or about a year of 28.
 
 ## Examples
 
@@ -67,7 +67,7 @@ PowerShell:
 
 ```powershell
 Invoke-RestMethod 'http://127.0.0.1:3000/api/sentiment-results?sector=nasdaq-ai&latest=true'
-Invoke-RestMethod 'http://127.0.0.1:3000/api/global-analysis-rows?companyId=nvidia&from=2026-01-01T00:00:00.000Z&to=2026-07-01T00:00:00.000Z&limit=50000'
+Invoke-RestMethod 'http://127.0.0.1:3000/api/company-market-sentiment-data-rows?companyId=nvidia&from=2026-01-01T00:00:00.000Z&to=2026-07-01T00:00:00.000Z&limit=50000'
 ```
 
 Python, splitting a long range into monthly slices:
@@ -85,7 +85,7 @@ def iso(d):
 def fetch(company_id, start, end):
     """Fetch rows in [start, end), splitting a slice in two when it comes back full."""
     params = {"companyId": company_id, "from": iso(start), "to": iso(end), "limit": LIMIT}
-    rows = requests.get(f"{BASE}/api/global-analysis-rows", params=params).json()
+    rows = requests.get(f"{BASE}/api/company-market-sentiment-data-rows", params=params).json()
     if len(rows) < LIMIT:
         return rows
     middle = start + (end - start) / 2

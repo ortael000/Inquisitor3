@@ -8,7 +8,7 @@ Module: [The Emperor](TheEmperor.md)
 Manual scripts run sector sentiment research and store the successful results in Librarium. A [market data script](#market-data-script) updates the stored candles.
 
 - `runSectorAnalysis.ts` runs the sentiment batch for the sector given by `--sector`, which must be in `SECTORS`. It replaces the per-sector scripts.
-- The scripts sit in five folders: `sentiment/` (`runSectorAnalysis.ts`, `runAndSaveAnalysis.ts`), `market/` (`runMarketDataUpdate.ts` and its test, `updateMarketData.ts`), `analysis/` (`runGlobalAnalysisRowsRefresh.ts`), `data/` (`runLibrariumBackup.ts`, `exportSentimentCsv.ts`, `exportAllTables.ts`), and `news/` (`runNewsCollection.ts`, `cleanStoredNewsTexts.ts`, and their tests).
+- The scripts sit in five folders: `sentiment/` (`runSectorAnalysis.ts`, `runAndSaveAnalysis.ts`), `market/` (`runMarketDataUpdate.ts` and its test, `updateMarketData.ts`), `analysis/` (`runCompanyMarketSentimentDataRow.ts`), `data/` (`runLibrariumBackup.ts`, `exportSentimentCsv.ts`, `exportAllTables.ts`), and `news/` (`runNewsCollection.ts`, `cleanStoredNewsTexts.ts`, and their tests).
 - The npm scripts `sentiment:sector:ai`, `sentiment:sector:it`, `sentiment:sector:automotive`, `sentiment:sector:semiconductors`, `sentiment:sector:defense`, and `api` launch this command with the matching `--sector` and the local API with `--env-file=backend/.env.local`. Node 24 is pinned in `.nvmrc` and `engines`. `sentiment:all` chains the five sector scripts with `&&`, so it runs them one after another, saves each sector as it finishes, and stops at the first one that fails.
 - `runLibrariumBackup.ts` (`npm run backup [folder]`) writes a dated copy `librarium-YYYY-MM-DD.sqlite` of the database through Librarium's `backupLibrarium`. The folder is the argument, else `BACKUP_DIR`, else `backups/` beside the database. It prints the file written and fails if that day's file exists.
 - `runNewsCollection.ts` (`npm run run:news`) is described in [News collection script](#news-collection-script).
@@ -79,16 +79,16 @@ With a mocked Yahoo and a temporary database: first load, second run with `from`
 
 See [Adeptus Financiorum](../AdeptusFinanciorum/AdeptusFinanciorum.md#known-limitations).
 
-## Global analysis rows script
+## Company market sentiment data rows script
 
-npm script `run:global-analysis`. [`runGlobalAnalysisRowsRefresh.ts`](../../../backend/TheEmperor/Scripts/analysis/runGlobalAnalysisRowsRefresh.ts) reads the options, calls Librarium's [`refreshGlobalAnalysisRows`](../Librarium/Communication.md#global-analysis-rows), prints the number of rows written, and sets the exit code. Run it after the market data script and the sentiment scripts, so the table picks up their new data.
+npm script `run:global-analysis`. [`runCompanyMarketSentimentDataRow.ts`](../../../backend/TheEmperor/Scripts/analysis/runCompanyMarketSentimentDataRow.ts) reads the options, calls Librarium's [`refreshCompanyMarketSentimentDataRows`](../Librarium/Communication.md#company-market-sentiment-data-rows), prints the number of rows written, and sets the exit code. Run it after the market data script and the sentiment scripts, so the table picks up their new data.
 
 - Arguments: `--company <companyId>` (optional) and `--full` (optional). There is no return value.
 - `npm run run:global-analysis` refreshes only the gap of every company in `COMPANIES`.
 - `--company` limits it to one company. `--full` rebuilds the selected companies from scratch, for example after `run:market --full` or a sentiment backfill.
 - It passes `CANDLE_OVERLAP_DAYS` (5), exported by `updateMarketData.ts`, so the two stay in step. An unknown `companyId` prints the allowed values and exits with code 1 before any work.
 - Exit code 1 if initialization or the refresh throws, otherwise 0. Nothing is fetched from the network.
-- A disposable database with stored candles and a sentiment result verified that the command wrote one global analysis row and exited successfully. Librarium tests cover the refresh behavior in [Communication](../Librarium/Communication.md#global-analysis-rows).
+- A disposable database with stored candles and a sentiment result verified that the command wrote one company market sentiment data row and exited successfully. Librarium tests cover the refresh behavior in [Communication](../Librarium/Communication.md#company-market-sentiment-data-rows).
 
 ## News collection script
 
@@ -125,7 +125,7 @@ Run it with `npm run run:daily-news -- --maxCompanyDays 10`. Tests: [`runDailyNe
 ## Dependencies
 
 - Calls Auspex (AUS-06) for sector sentiment research, and Librarium (LIB-02, LIB-03) for initialization and transactional writes.
-- The global analysis rows script calls Librarium (LIB-02, LIB-03) and uses the Shared company list (SHR-02).
+- The company market sentiment data rows script calls Librarium (LIB-02, LIB-03) and uses the Shared company list (SHR-02).
 - The market data script calls Adeptus Financiorum (ADF-06) and Librarium (LIB-02, LIB-03), and uses the Shared company list (SHR-02) and `CANDLE_INTERVALS` (SHR-01).
 
 ## Verification

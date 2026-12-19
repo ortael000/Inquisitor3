@@ -1,16 +1,16 @@
 // Verifies that a full result is split into halves and joined without losing or repeating rows.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { GlobalAnalysisRow } from "../../../../../backend/Shared/types/analysis-datasets/GlobalAnalysisRowTypes.ts";
-import { collectRowsInSlices } from "../fetchGlobalAnalysisRows.ts";
+import type { CompanyMarketSentimentDataRow } from "../../../../../backend/Shared/types/analysis-datasets/CompanyMarketSentimentDataRowTypes.ts";
+import { collectRowsInSlices } from "../fetchCompanyMarketSentimentDataRows.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const START = Date.parse("2026-01-01T00:00:00.000Z");
 
-function makeRow(startAt: string): GlobalAnalysisRow {
+function makeRow(startAt: string): CompanyMarketSentimentDataRow {
   return {
     companyId: "nvidia", interval: "1h", startAt, open: 1, high: 1, low: 1, close: 1, volume: 1,
-    dailyVolume: null, sentiment7d: null, sector: "nasdaq-ai",
+    volumeDaily: null, sentimentBasic7d: null, sentimentNews1d: null, sector: "nasdaq-ai",
   };
 }
 
@@ -18,7 +18,7 @@ function makeRow(startAt: string): GlobalAnalysisRow {
 function makeSlicer(rowCount: number, limit: number) {
   const all = Array.from({ length: rowCount }, (_, index) => makeRow(new Date(START + index * DAY_MS).toISOString()));
   const calls: string[] = [];
-  const fetchSlice = async (range: { from: string; to: string }): Promise<GlobalAnalysisRow[]> => {
+  const fetchSlice = async (range: { from: string; to: string }): Promise<CompanyMarketSentimentDataRow[]> => {
     calls.push(`${range.from}..${range.to}`);
     return all.filter((row) => row.startAt >= range.from && row.startAt < range.to).reverse().slice(0, limit);
   };

@@ -1,4 +1,4 @@
-// Tests the version 12 tables, their column rules, and upgrades that keep stored rows.
+// Tests the version 13 tables, their column rules, and upgrades that keep stored rows.
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,6 +23,16 @@ const version = (path: string): unknown => run(path, db => db.prepare("PRAGMA us
 const count = (path: string, table: string): unknown =>
   run(path, db => db.prepare(`SELECT count(*) AS n FROM ${table}`).get()?.n);
 
+// Gives a current file the data table that versions 5 to 12 had, under the name it had then.
+function useOldDataTable(database: DatabaseSync, name = "global_analysis_rows"): void {
+  database.exec(`DROP TABLE company_market_sentiment_data_table;
+    CREATE TABLE ${name} (companyId TEXT NOT NULL, startAt TEXT NOT NULL, sentiment14d INTEGER);
+    INSERT INTO ${name} VALUES ('nvidia', '2026-12-10T14:30:00.000Z', 2)`);
+}
+
+const tableNames = (path: string): unknown[] =>
+  run(path, db => db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name").all().map(table => table.name));
+
 const news: Record<string, string | number | null> = {
   title: "T", url: "u", normalizedUrl: "u", publishedAt: "2026-12-15T12:00:00.000Z", publishedPrecision: "day", source: "S", sourceType: "press",
   summaryEn: "E", language: "en", sector: "nasdaq-ai", queriedCompanyId: null, fullText: null,
@@ -39,33 +49,33 @@ function insert(path: string, table: string, row: Record<string, string | number
     .run(...Object.values(row)));
 }
 
-test("a new file is version 12 and initializing again keeps its rows", () => {
+test("a new file is version 13 and initializing again keeps its rows", () => {
   const path = join(folder, "fresh.sqlite");
   initializeLibrarium(path);
   insert(path, "news_items", news);
   insert(path, "news_item_companies", { newsId: 1, companyId: "nvidia" });
   insert(path, "call_log", call);
   initializeLibrarium(path);
-  assert.equal(version(path), 12);
+  assert.equal(version(path), 13);
   for (const table of ["news_items", "news_item_companies", "call_log"]) assert.equal(count(path, table), 1);
 });
 
-test("versions 7 and 2 upgrade to 12 and keep their rows", () => {
+test("versions 7 and 2 upgrade to 13 and keep their rows", () => {
   for (const old of [7, 2]) {
     const path = join(folder, `version-${old}.sqlite`);
     initializeLibrarium(path);
     run(path, db => {
       db.exec("DROP TABLE daily_news_sentiment; DROP TABLE news_item_companies; DROP TABLE news_items; DROP TABLE call_log");
-      if (old !== 2) db.exec("ALTER TABLE global_analysis_rows DROP COLUMN sentiment7d");
+      if (old !== 2) useOldDataTable(db);
       db.exec(`INSERT INTO sentiment_results VALUES ('nvidia', 'nasdaq-it', 'sentiment', 'nasdaq-it.sentiment',
         'deepseek', 'm', '2026-12-10T10:00:00.000Z', 3, 'neutral', 1, 'Nothing new.')`);
       if (old === 2) {
-        db.exec("DROP TABLE global_analysis_rows; DROP TABLE market_candles; DROP INDEX sentiment_results_runAt");
+        db.exec("DROP TABLE company_market_sentiment_data_table; DROP TABLE market_candles; DROP INDEX sentiment_results_runAt");
       }
       db.exec(`PRAGMA user_version = ${old}`);
     });
     initializeLibrarium(path);
-    assert.equal(version(path), 12);
+    assert.equal(version(path), 13);
     assert.equal(count(path, "sentiment_results"), 1);
     assert.equal(count(path, "news_items"), 0);
     assert.equal(count(path, "market_candles"), 0);
@@ -100,10 +110,11 @@ test("a version 8 file gains the precision and turns its dates into noon UTC, on
   insert(path, "news_items", { ...news, publishedAt: "2026-12-15" });
   insert(path, "news_item_companies", { newsId: 1, companyId: "nvidia" });
   insert(path, "call_log", call);
-  run(path, db => db.exec("DROP TABLE daily_news_sentiment; ALTER TABLE news_items DROP COLUMN publishedPrecision; ALTER TABLE global_analysis_rows DROP COLUMN sentiment7d; PRAGMA user_version = 8"));
+  run(path, db => db.exec("DROP TABLE daily_news_sentiment; ALTER TABLE news_items DROP COLUMN publishedPrecision; PRAGMA user_version = 8"));
+  run(path, useOldDataTable);
   initializeLibrarium(path);
   initializeLibrarium(path);
-  assert.equal(version(path), 12);
+  assert.equal(version(path), 13);
   const row = run(path, db => db.prepare("SELECT title, publishedAt, publishedPrecision FROM news_items").get());
   assert.deepEqual({ ...row }, { title: "T", publishedAt: "2026-12-15T12:00:00.000Z", publishedPrecision: "day" });
   assert.equal(count(path, "news_item_companies"), 1);
@@ -129,10 +140,11 @@ test("a version 9 file keeps its rows and gains the daily news sentiment table",
   initializeLibrarium(path);
   insert(path, "news_items", news);
   insert(path, "call_log", call);
-  run(path, db => db.exec("DROP TABLE daily_news_sentiment; ALTER TABLE global_analysis_rows DROP COLUMN sentiment7d; PRAGMA user_version = 9"));
+  run(path, db => db.exec("DROP TABLE daily_news_sentiment; PRAGMA user_version = 9"));
+  run(path, useOldDataTable);
   initializeLibrarium(path);
   initializeLibrarium(path);
-  assert.equal(version(path), 12);
+  assert.equal(version(path), 13);
   assert.equal(count(path, "news_items"), 1);
   assert.equal(count(path, "call_log"), 1);
   assert.equal(count(path, "daily_news_sentiment"), 0);
@@ -171,11 +183,12 @@ test("a version 10 file gets an empty new daily news sentiment table and keeps i
       PRIMARY KEY (companyId, day)) STRICT, WITHOUT ROWID`);
     db.exec(`INSERT INTO daily_news_sentiment VALUES ('nvidia', 'nasdaq-ai', '2026-12-15', 'neutral', 'Old.', 3, 'deepseek', 'm',
       '2026-12-16T10:00:00.000Z')`);
-    db.exec("ALTER TABLE global_analysis_rows DROP COLUMN sentiment7d; PRAGMA user_version = 10");
+    useOldDataTable(db);
+    db.exec("PRAGMA user_version = 10");
   });
   initializeLibrarium(path);
   initializeLibrarium(path);
-  assert.equal(version(path), 12);
+  assert.equal(version(path), 13);
   assert.equal(count(path, "daily_news_sentiment"), 0);
   const columns = run(path, db => db.prepare("PRAGMA table_info(daily_news_sentiment)").all().map(column => column.name));
   assert.ok(columns.includes("latestCollectedAt"));
@@ -184,20 +197,27 @@ test("a version 10 file gets an empty new daily news sentiment table and keeps i
   assert.equal(count(path, "daily_news_sentiment"), 1);
 });
 
-test("a version 11 file gains the 7-day score, keeps the old 1d, 3d, and 14d columns and their data readable", () => {
-  const path = join(folder, "version-11.sqlite");
-  initializeLibrarium(path);
-  run(path, db => db.exec(`
-    ALTER TABLE global_analysis_rows DROP COLUMN sentiment7d;
-    INSERT INTO global_analysis_rows (companyId, interval, startAt, open, high, low, close, volume, sentiment1d, sentiment3d, sentiment14d, sector)
-      VALUES ('nvidia', '1h', '2026-12-10T14:30:00.000Z', 1, 2, 1, 1, 10, 1, -1, 2, 'nasdaq-ai');
-    PRAGMA user_version = 11;
-  `));
-  initializeLibrarium(path);
-  initializeLibrarium(path);
-  assert.equal(version(path), 12);
-  const stored = run(path, db => db.prepare("SELECT sentiment1d, sentiment3d, sentiment14d, sentiment7d FROM global_analysis_rows").get());
-  assert.deepEqual({ ...stored }, { sentiment1d: 1, sentiment3d: -1, sentiment14d: 2, sentiment7d: null });
-  run(path, db => db.exec("UPDATE global_analysis_rows SET sentiment7d = 2"));
-  assert.throws(() => run(path, db => db.exec("UPDATE global_analysis_rows SET sentiment7d = 3")), /CHECK/);
+test("versions 5, 11, and 12 replace the old data table with an empty new one and keep every other row", () => {
+  for (const old of [5, 11, 12]) {
+    const path = join(folder, `data-table-${old}.sqlite`);
+    initializeLibrarium(path);
+    insert(path, "news_items", news);
+    insert(path, "news_item_companies", { newsId: 1, companyId: "nvidia" });
+    insert(path, "call_log", call);
+    insert(path, "daily_news_sentiment", daily);
+    run(path, db => {
+      useOldDataTable(db, old === 5 ? "analysis_rows" : "global_analysis_rows");
+      if (old === 5) db.exec("DROP TABLE news_item_companies; DROP TABLE news_items; DROP TABLE call_log; DROP TABLE daily_news_sentiment");
+      db.exec(`PRAGMA user_version = ${old}`);
+    });
+    initializeLibrarium(path);
+    initializeLibrarium(path);
+    assert.equal(version(path), 13);
+    const names = tableNames(path);
+    assert.ok(names.includes("company_market_sentiment_data_table"));
+    assert.ok(!names.includes("global_analysis_rows") && !names.includes("analysis_rows"));
+    assert.equal(count(path, "company_market_sentiment_data_table"), 0);
+    if (old === 5) continue;
+    for (const table of ["news_items", "news_item_companies", "call_log", "daily_news_sentiment"]) assert.equal(count(path, table), 1);
+  }
 });

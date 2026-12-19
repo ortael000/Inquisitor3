@@ -1,4 +1,4 @@
-// Defines the global analysis row (one 1h candle joined with daily volume, sentiment scores, and sector) and the sentiment scores.
+// Defines the company market sentiment data row (one 1h candle joined with daily volume, sentiment scores, and sector) and the sentiment scores.
 import type { Sentiment } from "../analysis-results/SentimentResultTypes.ts";
 import type { Sector } from "../domain/SectorTypes.ts";
 
@@ -14,7 +14,7 @@ export const SENTIMENT_SCORES = {
 export type SentimentScore = (typeof SENTIMENT_SCORES)[Sentiment];
 
 /** One company over one 1h candle, with its daily volume and the sentiment that applies to it. */
-export interface GlobalAnalysisRow {
+export interface CompanyMarketSentimentDataRow {
   companyId: string;
   interval: "1h";
   /** Real UTC start of the candle, in Date.toISOString() format. */
@@ -25,14 +25,16 @@ export interface GlobalAnalysisRow {
   close: number;
   volume: number;
   /** Volume of the 1d candle of the candle's trading date, or null when that daily candle is not stored. */
-  dailyVolume: number | null;
+  volumeDaily: number | null;
   /** Score of the 7-day sentiment that applies to the candle, or null when no run exists yet. */
-  sentiment7d: SentimentScore | null;
+  sentimentBasic7d: SentimentScore | null;
+  /** Score of the daily news sentiment that applies to the candle. Not loaded yet: always null. */
+  sentimentNews1d: SentimentScore | null;
   /** The canonical sector of the company. */
   sector: Sector;
 }
 
-export interface GlobalAnalysisRowFilters {
+export interface CompanyMarketSentimentDataRowFilters {
   companyId?: string;
   sector?: Sector;
   /** Inclusive start of the candle time, a UTC timestamp in Date.toISOString() format. */

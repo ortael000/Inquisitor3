@@ -1,21 +1,21 @@
-// Serves stored sentiment results, global analysis rows, companies, and sectors over a local, read-only HTTP API.
+// Serves stored sentiment results, company market sentiment data rows, companies, and sectors over a local, read-only HTTP API.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { pathToFileURL } from "node:url";
 import { getDatabasePath, getHost, getPort } from "../Config/emperorConfig.ts";
 import { initializeLibrarium } from "../../Librarium/DatabaseInit/InitializeLibrarium.ts";
-import { findGlobalAnalysisRows } from "../../Librarium/Communication/GlobalAnalysisRows.ts";
+import { findCompanyMarketSentimentDataRows } from "../../Librarium/Communication/CompanyMarketSentimentDataRow.ts";
 import { findSentimentResults } from "../../Librarium/Communication/SentimentResults.ts";
 import type { SentimentResultFilters } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
-import type { GlobalAnalysisRowFilters } from "../../Shared/types/analysis-datasets/GlobalAnalysisRowTypes.ts";
+import type { CompanyMarketSentimentDataRowFilters } from "../../Shared/types/analysis-datasets/CompanyMarketSentimentDataRowTypes.ts";
 import { COMPANIES } from "../../Shared/ValueList/Companies.ts";
 import { SECTORS } from "../../Shared/ValueList/Sectors.ts";
 
 const filterNames = ["from", "to", "sector", "companyId", "promptId", "windowDays", "latest", "limit"];
-const globalAnalysisRowFilterNames = ["from", "to", "sector", "companyId", "latest", "limit"];
+const companyMarketSentimentDataRowFilterNames = ["from", "to", "sector", "companyId", "latest", "limit"];
 const defaultLimit = 1_000;
 const maxSentimentLimit = 5_000;
-// Global analysis rows are small, so a full response stays around 12 MB.
-const maxGlobalAnalysisRowLimit = 50_000;
+// Company market sentiment data rows are small, so a full response stays around 12 MB.
+const maxCompanyMarketSentimentDataRowLimit = 50_000;
 // Browsers on localhost, on any port, may read the API from a dev server.
 const localOrigin = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
@@ -27,9 +27,9 @@ function checkParams(params: URLSearchParams, allowedNames: readonly string[]): 
   }
 }
 
-function readGlobalAnalysisRowFilters(params: URLSearchParams): GlobalAnalysisRowFilters {
-  checkParams(params, globalAnalysisRowFilterNames);
-  const { from, to, sector, companyId, latest, limit } = readSharedFilters(params, maxGlobalAnalysisRowLimit);
+function readCompanyMarketSentimentDataRowFilters(params: URLSearchParams): CompanyMarketSentimentDataRowFilters {
+  checkParams(params, companyMarketSentimentDataRowFilterNames);
+  const { from, to, sector, companyId, latest, limit } = readSharedFilters(params, maxCompanyMarketSentimentDataRowLimit);
   return { from, to, sector, companyId, latest, limit };
 }
 
@@ -126,8 +126,8 @@ export function createMainAppServer(databasePath: string): Server {
         case "/api/sentiment-results":
           sendJson(response, 200, findSentimentResults(databasePath, readFilters(url.searchParams)));
           return;
-        case "/api/global-analysis-rows":
-          sendJson(response, 200, findGlobalAnalysisRows(databasePath, readGlobalAnalysisRowFilters(url.searchParams)));
+        case "/api/company-market-sentiment-data-rows":
+          sendJson(response, 200, findCompanyMarketSentimentDataRows(databasePath, readCompanyMarketSentimentDataRowFilters(url.searchParams)));
           return;
         default:
           sendJson(response, 404, { error: "Unknown route." });
@@ -138,7 +138,7 @@ export function createMainAppServer(databasePath: string): Server {
         sendJson(response, 400, { error: error.message });
         return;
       }
-      const dataset = url.pathname === "/api/global-analysis-rows" ? "global analysis rows" : "sentiment results";
+      const dataset = url.pathname === "/api/company-market-sentiment-data-rows" ? "company market sentiment data rows" : "sentiment results";
       console.error(`Could not read ${dataset}:`, error);
       sendJson(response, 500, { error: `Could not read ${dataset}.` });
     }

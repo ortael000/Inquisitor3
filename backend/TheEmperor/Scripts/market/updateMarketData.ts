@@ -6,7 +6,7 @@ import { CANDLE_INTERVALS, type Candle, type CandleRequest } from "../../../Shar
 import type { Company } from "../../../Shared/types/domain/CompanyTypes.ts";
 
 // Each run fetches the last 5 days again, because Yahoo can correct recent volume.
-// The global analysis rows refresh recomputes the same number of days.
+// The company market sentiment data rows refresh recomputes the same number of days.
 export const CANDLE_OVERLAP_DAYS = 5;
 const overlapMs = CANDLE_OVERLAP_DAYS * 24 * 60 * 60 * 1000;
 

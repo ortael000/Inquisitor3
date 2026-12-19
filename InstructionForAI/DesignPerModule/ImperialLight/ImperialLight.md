@@ -4,7 +4,7 @@ Status: Built · Scope: Explorer page · Language: TypeScript (React) · Folder:
 
 ## Purpose
 
-Web front end to explore and visualize the collected data. The first page, Explorer, lets the user pick a start date, an end date, a sector, and a company of that sector, then draws that company's global analysis rows.
+Web front end to explore and visualize the collected data. The first page, Explorer, lets the user pick a start date, an end date, a sector, and a company of that sector, then draws that company's company market sentiment data rows.
 
 ## Components
 

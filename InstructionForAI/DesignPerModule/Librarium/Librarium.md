@@ -6,7 +6,7 @@ Status: Tested · Language: TypeScript · Database: SQLite · Root folder: `back
 
 Stores the results of Auspex and Adeptus Financiorum and makes them available for retrieval. Only The Emperor calls it.
 
-The local database stores sentiment results, market candles, global analysis rows, news items with their company links, a log of external calls, and the daily news sentiment (schema version 11). In schema version 9, `global_analysis_rows` holds one row per 1h candle with its daily volume, sentiment scores, and sector.
+The local database stores sentiment results, market candles, company market sentiment data rows, news items with their company links, a log of external calls, and the daily news sentiment (schema version 13). `company_market_sentiment_data_table` holds one row per 1h candle with its daily volume, sentiment scores, and sector.
 
 ## Components
 

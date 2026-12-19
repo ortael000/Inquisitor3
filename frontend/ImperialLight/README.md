@@ -38,6 +38,6 @@ Run from this folder, with Node.js 24 (see the root `.nvmrc`).
 
 ## Behavior to know
 
-- The API cuts a result at `limit` rows without telling the caller. `fetchGlobalAnalysisRows` splits any slice that returns exactly 50,000 rows into two halves and joins them.
+- The API cuts a result at `limit` rows without telling the caller. `fetchCompanyMarketSentimentDataRows` splits any slice that returns exactly 50,000 rows into two halves and joins them.
 - A company appears only under its own `sector` from `/api/companies`. NVIDIA, AMD, Broadcom and Micron are listed under their Nasdaq sector, not under `semiconductors-hardware`.
 - A missing sentiment or daily volume (`null`) is drawn as a gap, never as 0.

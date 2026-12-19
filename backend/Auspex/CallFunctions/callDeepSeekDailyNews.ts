@@ -1,5 +1,5 @@
 // Rates one company's stored news of one UTC day with DeepSeek, without web search.
-import { SENTIMENT_SCORES } from "../../Shared/types/analysis-datasets/GlobalAnalysisRowTypes.ts";
+import { SENTIMENT_SCORES } from "../../Shared/types/analysis-datasets/CompanyMarketSentimentDataRowTypes.ts";
 import type { DailyNewsSentiment, DailyNewsSentimentInput } from "../../Shared/types/analysis-results/DailyNewsSentimentTypes.ts";
 import { SENTIMENTS } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
 import type { RunFailure } from "../../Shared/types/workflows/RunResultTypes.ts";

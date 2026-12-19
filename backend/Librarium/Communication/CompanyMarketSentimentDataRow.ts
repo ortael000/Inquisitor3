@@ -1,8 +1,8 @@
-// Builds, saves, and finds the gaps of global analysis rows: one row per 1h candle with daily volume and sentiment scores.
+// Builds, saves, and finds the gaps of company market sentiment data rows: one row per 1h candle with daily volume and sentiment scores.
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { tradingDate } from "../../Shared/Helpers/tradingDate.ts";
 import { isPositiveWholeNumber, isUtcTimestamp } from "../../Shared/Helpers/valueChecks.ts";
-import { SENTIMENT_SCORES, type GlobalAnalysisRow, type GlobalAnalysisRowFilters, type SentimentScore } from "../../Shared/types/analysis-datasets/GlobalAnalysisRowTypes.ts";
+import { SENTIMENT_SCORES, type CompanyMarketSentimentDataRow, type CompanyMarketSentimentDataRowFilters, type SentimentScore } from "../../Shared/types/analysis-datasets/CompanyMarketSentimentDataRowTypes.ts";
 import type { SentimentResult } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
 import type { Candle } from "../../Shared/types/domain/CandleTypes.ts";
 import type { Company } from "../../Shared/types/domain/CompanyTypes.ts";
@@ -12,14 +12,14 @@ const busyTimeoutMs = 5_000;
 const hourMs = 60 * 60 * 1000;
 const dayMs = 24 * hourMs;
 
-export interface BuildGlobalAnalysisRowsInput {
+export interface BuildCompanyMarketSentimentDataRowsInput {
   company: Company;
   /** The 1h candles to turn into rows, in any order. */
   candles: readonly Candle[];
   /** The 1d candles that can supply the daily volume. */
   dailyCandles: readonly Candle[];
   /** Sentiment results of the company for the 7-day window, in any order. */
-  sentiments7d: readonly SentimentResult[];
+  sentimentsBasic7d: readonly SentimentResult[];
 }
 
 interface ScoredRun {
@@ -52,21 +52,21 @@ function scoreForCandle(runs: readonly ScoredRun[], startMs: number, endMs: numb
 }
 
 // Checks the fields a reader relies on and stops the read with a message naming the row if one is invalid.
-function readStoredRow(row: Record<string, unknown>): GlobalAnalysisRow {
-  const { companyId, startAt, sector, sentiment7d } = row;
+function readStoredRow(row: Record<string, unknown>): CompanyMarketSentimentDataRow {
+  const { companyId, startAt, sector, sentimentBasic7d, sentimentNews1d } = row;
   const isScore = (value: unknown): boolean => value === null || Object.values(SENTIMENT_SCORES).some(score => score === value);
   const problem =
     typeof companyId !== "string" || !companyId.trim() ? "blank or missing company ID" :
     !isUtcTimestamp(startAt) ? "invalid candle time" :
     !SECTORS.some(value => value === sector) ? `unknown sector ${JSON.stringify(sector)}` :
-    !isScore(sentiment7d) ? "invalid sentiment score" :
+    !isScore(sentimentBasic7d) || !isScore(sentimentNews1d) ? "invalid sentiment score" :
     undefined;
-  if (problem) throw new Error(`Invalid stored global analysis row (${String(companyId)}, ${String(startAt)}): ${problem}.`);
-  return row as unknown as GlobalAnalysisRow;
+  if (problem) throw new Error(`Invalid stored company market sentiment data row (${String(companyId)}, ${String(startAt)}): ${problem}.`);
+  return row as unknown as CompanyMarketSentimentDataRow;
 }
 
-/** Reads stored global analysis rows, newest candle first. */
-export function findGlobalAnalysisRows(databasePath: string, filters: GlobalAnalysisRowFilters): GlobalAnalysisRow[] {
+/** Reads stored company market sentiment data rows, newest candle first. */
+export function findCompanyMarketSentimentDataRows(databasePath: string, filters: CompanyMarketSentimentDataRowFilters): CompanyMarketSentimentDataRow[] {
   const { companyId, sector, from, to, latest, limit } = filters;
   if (from !== undefined && !isUtcTimestamp(from) || to !== undefined && !isUtcTimestamp(to)) {
     throw new RangeError("Expected a UTC timestamp in YYYY-MM-DDTHH:mm:ss.sssZ format.");
@@ -98,11 +98,11 @@ export function findGlobalAnalysisRows(databasePath: string, filters: GlobalAnal
     const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
     const source = latest
       ? `(SELECT *, ROW_NUMBER() OVER (PARTITION BY companyId ORDER BY startAt DESC) AS rank
-          FROM global_analysis_rows ${where}) WHERE rank = 1`
-      : `global_analysis_rows ${where}`;
+          FROM company_market_sentiment_data_table ${where}) WHERE rank = 1`
+      : `company_market_sentiment_data_table ${where}`;
     const rows = database.prepare(`
-      SELECT companyId, interval, startAt, open, high, low, close, volume, dailyVolume,
-        sentiment7d, sector
+      SELECT companyId, interval, startAt, open, high, low, close, volume, volumeDaily,
+        sentimentBasic7d, sentimentNews1d, sector
       FROM ${source}
       ORDER BY startAt DESC, companyId
       ${limit === undefined ? "" : "LIMIT ?"}
@@ -114,45 +114,47 @@ export function findGlobalAnalysisRows(databasePath: string, filters: GlobalAnal
 }
 
 /** Pure: joins the candles with the daily volume and the sentiment that applies to each. Oldest candle first. */
-export function buildGlobalAnalysisRows(
-  { company, candles, dailyCandles, sentiments7d }: BuildGlobalAnalysisRowsInput,
-): GlobalAnalysisRow[] {
+export function buildCompanyMarketSentimentDataRows(
+  { company, candles, dailyCandles, sentimentsBasic7d }: BuildCompanyMarketSentimentDataRowsInput,
+): CompanyMarketSentimentDataRow[] {
   for (const candle of candles) {
     if (candle.companyId !== company.companyId || candle.interval !== "1h") {
       throw new RangeError(`Expected 1h candles of ${company.companyId}, got (${candle.companyId}, ${candle.interval}).`);
     }
   }
-  const dailyVolumes = new Map<string, number>();
+  const volumeDailys = new Map<string, number>();
   for (const daily of dailyCandles) {
     if (daily.companyId !== company.companyId || daily.interval !== "1d") {
       throw new RangeError(`Expected 1d candles of ${company.companyId}, got (${daily.companyId}, ${daily.interval}).`);
     }
-    dailyVolumes.set(daily.startAt, daily.volume);
+    volumeDailys.set(daily.startAt, daily.volume);
   }
-  const runs7d = toSortedRuns(sentiments7d);
+  const runsBasic7d = toSortedRuns(sentimentsBasic7d);
 
   return [...candles]
     .sort((a, b) => (a.startAt < b.startAt ? -1 : a.startAt > b.startAt ? 1 : 0))
-    .map(({ companyId, startAt, open, high, low, close, volume }): GlobalAnalysisRow => {
+    .map(({ companyId, startAt, open, high, low, close, volume }): CompanyMarketSentimentDataRow => {
       const startMs = Date.parse(startAt);
       const endMs = startMs + hourMs;
       return {
         companyId, interval: "1h", startAt, open, high, low, close, volume,
-        dailyVolume: dailyVolumes.get(tradingDate(startAt, company.exchange)) ?? null,
-        sentiment7d: scoreForCandle(runs7d, startMs, endMs),
+        volumeDaily: volumeDailys.get(tradingDate(startAt, company.exchange)) ?? null,
+        sentimentBasic7d: scoreForCandle(runsBasic7d, startMs, endMs),
+        // Not loaded yet: the news rule is still to be agreed.
+        sentimentNews1d: null,
         sector: company.sector,
       };
     });
 }
 
 // The table rules check most values. These are the cases SQLite would let through.
-function validateRow({ companyId, startAt, open, high, low, close }: GlobalAnalysisRow): void {
+function validateRow({ companyId, startAt, open, high, low, close }: CompanyMarketSentimentDataRow): void {
   if (!companyId.trim() || !isUtcTimestamp(startAt) || ![open, high, low, close].every(Number.isFinite)) {
-    throw new RangeError(`Invalid global analysis row (${companyId}, ${startAt}).`);
+    throw new RangeError(`Invalid company market sentiment data row (${companyId}, ${startAt}).`);
   }
 }
 
-export function saveGlobalAnalysisRows(databasePath: string, rows: readonly GlobalAnalysisRow[]): void {
+export function saveCompanyMarketSentimentDataRows(databasePath: string, rows: readonly CompanyMarketSentimentDataRow[]): void {
   if (rows.length === 0) return;
   for (const row of rows) validateRow(row);
 
@@ -162,17 +164,19 @@ export function saveGlobalAnalysisRows(databasePath: string, rows: readonly Glob
     // A transaction: either every row of the batch is stored, or none.
     database.exec("BEGIN IMMEDIATE");
     const upsert = database.prepare(`
-      INSERT INTO global_analysis_rows
-        (companyId, interval, startAt, open, high, low, close, volume, dailyVolume, sentiment7d, sector)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO company_market_sentiment_data_table
+        (companyId, interval, startAt, open, high, low, close, volume, volumeDaily, sentimentBasic7d,
+         sentimentNews1d, sector)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (companyId, interval, startAt) DO UPDATE SET
         open = excluded.open, high = excluded.high, low = excluded.low, close = excluded.close,
-        volume = excluded.volume, dailyVolume = excluded.dailyVolume,
-        sentiment7d = excluded.sentiment7d, sector = excluded.sector
+        volume = excluded.volume, volumeDaily = excluded.volumeDaily,
+        sentimentBasic7d = excluded.sentimentBasic7d,
+        sentimentNews1d = excluded.sentimentNews1d, sector = excluded.sector
     `);
     for (const row of rows) {
       upsert.run(row.companyId, row.interval, row.startAt, row.open, row.high, row.low, row.close, row.volume,
-        row.dailyVolume, row.sentiment7d, row.sector);
+        row.volumeDaily, row.sentimentBasic7d, row.sentimentNews1d, row.sector);
     }
     database.exec("COMMIT");
   } finally {
@@ -182,11 +186,11 @@ export function saveGlobalAnalysisRows(databasePath: string, rows: readonly Glob
 }
 
 /**
- * For each company that has 1h candles, the time to recompute global analysis rows from, or null to rebuild everything.
+ * For each company that has 1h candles, the time to recompute company market sentiment data rows from, or null to rebuild everything.
  * A company without candles is absent. The recompute time is null when no row is stored or the row count differs
  * from the candle count, otherwise the newest stored row minus `overlapDays`.
  */
-export function findGlobalAnalysisGaps(
+export function findCompanyMarketSentimentDataRowGaps(
   databasePath: string,
   companyIds: readonly string[],
   overlapDays: number,
@@ -201,7 +205,7 @@ export function findGlobalAnalysisGaps(
       "SELECT count(*) AS count FROM market_candles WHERE companyId = ? AND interval = '1h'",
     );
     const summarizeRows = database.prepare(
-      "SELECT count(*) AS count, max(startAt) AS lastStartAt FROM global_analysis_rows WHERE companyId = ?",
+      "SELECT count(*) AS count, max(startAt) AS lastStartAt FROM company_market_sentiment_data_table WHERE companyId = ?",
     );
     const gaps = new Map<string, string | null>();
     for (const companyId of companyIds) {

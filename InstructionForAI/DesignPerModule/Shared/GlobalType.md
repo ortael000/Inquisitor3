@@ -1,6 +1,6 @@
 # GlobalType (Shared)
 
-Status: Built · Scope: candle, `Company.yahooSymbol`, global analysis row, news, and call log types Tested; daily news sentiment types Built · Workbook ID: SHR-01 · Folder: `backend/Shared/types/`
+Status: Built · Scope: candle, `Company.yahooSymbol`, company market sentiment data row, news, and call log types Tested; daily news sentiment types Built · Workbook ID: SHR-01 · Folder: `backend/Shared/types/`
 Module: [Shared](Shared.md)
 
 The TypeScript declarations in `backend/Shared/types/` are the source of truth for type definitions.
@@ -8,7 +8,7 @@ The TypeScript declarations in `backend/Shared/types/` are the source of truth f
 | Subfolder | Responsibility |
 | --- | --- |
 | `analysis-results/` | Results and filters for individual analyses. It holds the sentiment contract and the common result and runner types. |
-| `analysis-datasets/` | The global analysis row and filters for the dataset that joins candles and sentiment. |
+| `analysis-datasets/` | The company market sentiment data row and filters for the dataset that joins candles and sentiment. |
 | `domain/` | Company, sector, and candle contracts. |
 | `news/` | The news item contracts: raw provider output, stored record, and news call details. |
 | `workflows/` | Shared batch success and failure contracts, and the generic call log. |
@@ -78,13 +78,13 @@ Defined in [CandleTypes.ts](../../../backend/Shared/types/domain/CandleTypes.ts)
 | `interval` | `CandleInterval` | Yes | Interval to fetch. |
 | `from` | `string` | No | UTC timestamp of the earliest candle start wanted. Without it, or when it is older than 727 days, the module fetches from 727 days back, so the caller never needs to know Yahoo's limits. |
 
-### Global analysis row types
+### Company market sentiment data row types
 
-Defined in [GlobalAnalysisRowTypes.ts](../../../backend/Shared/types/analysis-datasets/GlobalAnalysisRowTypes.ts) and owned by Shared. Librarium builds, stores, and reads the rows. The Emperor triggers the refresh and serves the rows through MainApp.
+Defined in [CompanyMarketSentimentDataRowTypes.ts](../../../backend/Shared/types/analysis-datasets/CompanyMarketSentimentDataRowTypes.ts) and owned by Shared. Librarium builds, stores, and reads the rows. The Emperor triggers the refresh and serves the rows through MainApp.
 
 `SENTIMENT_SCORES` is the single map from a rating to its number: `very-pessimistic` is -2, `pessimistic` -1, `neutral` 0, `optimistic` 1, and `very-optimistic` 2. `SentimentScore` is the union `-2 | -1 | 0 | 1 | 2`, derived from it. Librarium's table rule imports the map. A database file created before a change to the map keeps its old table rule.
 
-`GlobalAnalysisRow` is one company over one 1h candle, with its daily volume and the applicable sentiment score for each window. All fields are required. The three nullable fields contain `null` when their source data is missing.
+`CompanyMarketSentimentDataRow` is one company over one 1h candle, with its daily volume and the applicable sentiment scores. All fields are required. The nullable fields contain `null` when their source data is missing.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -93,13 +93,14 @@ Defined in [GlobalAnalysisRowTypes.ts](../../../backend/Shared/types/analysis-da
 | `startAt` | `string` | Real UTC start of the candle, `YYYY-MM-DDTHH:mm:ss.sssZ` format. |
 | `open`, `high`, `low`, `close` | `number` | Copied from the `1h` candle. |
 | `volume` | `number` | Volume of the `1h` candle. |
-| `dailyVolume` | `number \| null` | Volume of the `1d` candle of the candle's trading date at the company's exchange. `null` when that daily candle is not stored, for example today's. |
-| `sentiment7d` | `SentimentScore \| null` | Score of the 7-day sentiment that applies to this candle. `null` when no run applies. |
+| `volumeDaily` | `number \| null` | Volume of the `1d` candle of the candle's trading date at the company's exchange. `null` when that daily candle is not stored, for example today's. |
+| `sentimentBasic7d` | `SentimentScore \| null` | Score of the 7-day sentiment that applies to this candle. `null` when no run applies. |
+| `sentimentNews1d` | `SentimentScore \| null` | Score of the daily news sentiment. Not loaded yet: always `null`. |
 | `sector` | `Sector` | The canonical `Company.sector` of the company. |
 
-Which run applies to a candle is defined in [Communication](../Librarium/Communication.md#global-analysis-rows). The sentiment field corresponds to the 7-day window.
+Which run applies to a candle is defined in [Communication](../Librarium/Communication.md#company-market-sentiment-data-rows). `sentimentBasic7d` corresponds to the 7-day window.
 
-`GlobalAnalysisRowFilters` is the query contract used by The Emperor and Librarium to read global analysis rows. All fields are optional: `companyId` (`string`), `sector` (`Sector`), `from` (inclusive) and `to` (exclusive) UTC timestamps on `startAt`, `latest` (`boolean`, keeps only the newest candle per company), and `limit` (positive whole `number`). `from` must be earlier than `to` when both are given. The API requires `from` and `to` unless `latest` is true.
+`CompanyMarketSentimentDataRowFilters` is the query contract used by The Emperor and Librarium to read company market sentiment data rows. All fields are optional: `companyId` (`string`), `sector` (`Sector`), `from` (inclusive) and `to` (exclusive) UTC timestamps on `startAt`, `latest` (`boolean`, keeps only the newest candle per company), and `limit` (positive whole `number`). `from` must be earlier than `to` when both are given. The API requires `from` and `to` unless `latest` is true.
 
 ### News types
 

@@ -13,14 +13,14 @@ Entry point of Inquisitor. Assembles the application by calling the public funct
 | Component | Design | Folder | Responsibility | Workbook ID |
 |---|---|---|---|---|
 | MainApp | [MainApp.md](MainApp.md) | `MainApp/` | Starts the application and serves the data to Imperial Light through a local API. | EMP-01 |
-| Scripts | [Scripts.md](Scripts.md) | `Scripts/` | Runs sentiment research, collects news, updates market candles, and refreshes the global analysis rows in Librarium. | EMP-02 |
+| Scripts | [Scripts.md](Scripts.md) | `Scripts/` | Runs sentiment research, collects news, updates market candles, and refreshes the company market sentiment data rows in Librarium. | EMP-02 |
 | Config | This document | `Config/` | Reads `DATA_DIR`, `HOST`, and `PORT` from the environment, with local defaults. Used by MainApp and Scripts. | EMP-03 |
 
 ## Main flows
 
 1. **Research:** The Emperor calls `runSentimentBatch` with the sector from Auspex [Exported Functions](../Auspex/ExportedFunctions.md) and passes the results to Librarium.
 2. **Market data:** [`run:market`](Scripts.md#market-data-script) reads the last stored times from Librarium, calls Adeptus Financiorum, and passes the candles back to Librarium one company at a time. `--full` reloads one company's history.
-3. **Global analysis:** [`run:global-analysis`](Scripts.md#global-analysis-rows-script) asks Librarium to join the stored candles and sentiment results.
+3. **Global analysis:** [`run:global-analysis`](Scripts.md#company-market-sentiment-data-rows-script) asks Librarium to join the stored candles and sentiment results.
 4. **News:** [`run:news`](Scripts.md#news-collection-script) calls Auspex `runNewsBatch` and saves the items and call log in Librarium.
 5. **Display:** Imperial Light → MainApp → Librarium → data back to Imperial Light.
 

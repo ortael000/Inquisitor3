@@ -1,6 +1,6 @@
 # TableBuilder (Librarium)
 
-Status: Tested · Scope: sentiment results, market candles, global analysis table, news tables, and call log (schema version 9). The `daily_news_sentiment` table (schema version 11) is Built: the Auspex call, batch, Librarium functions, and Emperor script that fill it are built and tested with mocks but not yet run for real · Workbook ID: LIB-02 · Folder: `backend/Librarium/DatabaseInit/`
+Status: Tested · Scope: sentiment results, market candles, company market sentiment data table, news tables, and call log (schema version 9). The data table's version 13 layout is Built (tested on a copy, not yet applied to the real database). The `daily_news_sentiment` table (schema version 11) is Built: the Auspex call, batch, Librarium functions, and Emperor script that fill it are built and tested with mocks but not yet run for real · Workbook ID: LIB-02 · Folder: `backend/Librarium/DatabaseInit/`
 Module: [Librarium](Librarium.md)
 
 ## Purpose and scope
@@ -29,9 +29,9 @@ The connection waits up to 5 seconds when another connection holds the file. The
 
 The primary key is `companyId`, `interval`, `startAt`. `startAt` holds the real UTC start for `1h` and the trading [date label](../Shared/GlobalType.md#candle-types) for `1d`. There is no sector column (`companyId` determines it) and no extra index. An index on (`interval`, `startAt`) is deferred until a query over a time range across companies needs it.
 
-### Global analysis table
+### Company market sentiment data table
 
-`global_analysis_rows` is a `STRICT, WITHOUT ROWID` table in the same database file. Its columns match the [`GlobalAnalysisRow`](../Shared/GlobalType.md#global-analysis-row-types) fields.
+`company_market_sentiment_data_table` is a `STRICT, WITHOUT ROWID` table in the same database file. Its columns match the [`CompanyMarketSentimentDataRow`](../Shared/GlobalType.md#company-market-sentiment-data-row-types) fields.
 
 | Column | Rule |
 | --- | --- |
@@ -40,14 +40,14 @@ The primary key is `companyId`, `interval`, `startAt`. `startAt` holds the real 
 | `startAt` | `TEXT NOT NULL` |
 | `open`, `high`, `low`, `close` | `REAL NOT NULL`, greater than 0, `high` not below `low` |
 | `volume` | `INTEGER NOT NULL`, 0 or more |
-| `dailyVolume` | `INTEGER`, null or 0 or more |
-| `sentiment7d` | `INTEGER`, null or one of the `SENTIMENT_SCORES` values |
-| `sentiment1d`, `sentiment3d`, `sentiment14d` | Kept from older versions, no longer read or written. Same type; existing data stays. |
+| `volumeDaily` | `INTEGER`, null or 0 or more |
+| `sentimentBasic7d` | `INTEGER`, null or one of the `SENTIMENT_SCORES` values |
+| `sentimentNews1d` | `INTEGER`, null or one of the `SENTIMENT_SCORES` values. Not loaded yet: always null. |
 | `sector` | `TEXT NOT NULL`, one of the `SECTORS` values |
 
 The primary key is `companyId`, `interval`, `startAt`. There is no extra index. The `interval` rule is `'1h'` only, so a new candle length is a deliberate change to the rule. The score and sector lists are quoted from the shared lists, like the existing table rules.
 
-[Communication](Communication.md#global-analysis-rows) fills it.
+[Communication](Communication.md#company-market-sentiment-data-rows) fills it.
 
 ### News tables and call log
 
@@ -109,7 +109,7 @@ The primary key is `companyId`, `day`, `latestCollectedAt`, `articleCount`. [Com
 
 ### Schema version and upgrades
 
-SQLite's `user_version` records the schema version, currently 12. The initializer accepts a fresh file or any version from 2 to 12 and rejects other versions. An older file is upgraded in one transaction to the current schema without losing stored rows. Version 11 changed the key of `daily_news_sentiment`: a version 10 file has its old table dropped and replaced by the new, empty one (it held only trial rows); every other table is untouched. Version 12 adds the nullable `sentiment7d` column to `global_analysis_rows` and keeps the old 1d, 3d, and 14d columns and their data. Reinitializing a current file preserves the stored data.
+SQLite's `user_version` records the schema version, currently 13. The initializer accepts a fresh file or any version from 2 to 13 and rejects other versions. An older file is upgraded in one transaction to the current schema without losing stored rows, except the derived data table (see version 13). Version 11 changed the key of `daily_news_sentiment`: a version 10 file has its old table dropped and replaced by the new, empty one (it held only trial rows); every other table is untouched. Version 13 drops the older data table (`global_analysis_rows`, or `analysis_rows`) and creates the empty `company_market_sentiment_data_table`; `npm run run:global-analysis` fills it again from the candles and sentiment results. Reinitializing a current file preserves the stored data.
 
 ## Dependencies
 
@@ -118,7 +118,7 @@ SQLite's `user_version` records the schema version, currently 12. The initialize
 
 ## Verification
 
-Tests: [`InitializeLibrarium.test.ts`](../../../backend/Librarium/DatabaseInit/tests/InitializeLibrarium.test.ts), [`MarketCandles.test.ts`](../../../backend/Librarium/Communication/tests/MarketCandles.test.ts), and [`GlobalAnalysisRows.test.ts`](../../../backend/Librarium/Communication/tests/GlobalAnalysisRows.test.ts).
+Tests: [`InitializeLibrarium.test.ts`](../../../backend/Librarium/DatabaseInit/tests/InitializeLibrarium.test.ts), [`MarketCandles.test.ts`](../../../backend/Librarium/Communication/tests/MarketCandles.test.ts), and [`CompanyMarketSentimentDataRow.test.ts`](../../../backend/Librarium/Communication/tests/CompanyMarketSentimentDataRow.test.ts).
 
 - A fresh file creates every table.
 - Each older version from 2 to 9 upgrades to the current version with its rows kept.

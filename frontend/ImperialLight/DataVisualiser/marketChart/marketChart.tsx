@@ -1,4 +1,4 @@
-// Draws candles, daily volume and one sentiment colour band (7d) in panes that share one time axis.
+// Draws candles, daily volume and two sentiment colour bands (basic 7d, news 1d) in panes that share one time axis.
 import {
   CandlestickSeries,
   createChart,
@@ -23,15 +23,16 @@ interface Props {
 
 interface SeriesRefsType {
   candles: ISeriesApi<"Candlestick">;
-  dailyVolume: ISeriesApi<"Histogram">;
+  volumeDaily: ISeriesApi<"Histogram">;
   bands: ISeriesApi<"Histogram">[];
 }
 
-type BandKeyType = "sentiment7d";
+type BandKeyType = "sentimentBasic7d" | "sentimentNews1d";
 
 /** One band per window, top to bottom. */
 const BANDS: { key: BandKeyType; label: string }[] = [
-  { key: "sentiment7d", label: "Sentiment 7d" },
+  { key: "sentimentBasic7d", label: "Sentiment 7d" },
+  { key: "sentimentNews1d", label: "News 1d" },
 ];
 
 /** Colour of each score: bright red, red-orange, grey, light green, bright green. The grey follows the chart theme. */
@@ -81,7 +82,7 @@ function applyTheme(chart: IChartApi, refs: SeriesRefsType, theme: ChartThemeTyp
     wickUpColor: theme.candleUp,
     wickDownColor: theme.candleDown,
   });
-  refs.dailyVolume.applyOptions({ color: theme.volume });
+  refs.volumeDaily.applyOptions({ color: theme.volume });
 }
 
 export default function MarketChart({ series, theme }: Props) {
@@ -100,7 +101,7 @@ export default function MarketChart({ series, theme }: Props) {
       timeScale: { timeVisible: true, secondsVisible: false },
     });
     const candles = chart.addSeries(CandlestickSeries, {}, 0);
-    const dailyVolume = chart.addSeries(
+    const volumeDaily = chart.addSeries(
       HistogramSeries,
       { color: "#8a94a6", priceFormat: { type: "volume" }, title: "Daily volume" },
       1,
@@ -116,7 +117,7 @@ export default function MarketChart({ series, theme }: Props) {
         2 + index,
       ),
     );
-    seriesRef.current = { candles, dailyVolume, bands };
+    seriesRef.current = { candles, volumeDaily, bands };
     applyTheme(chart, seriesRef.current, themeRef.current);
     const panes = chart.panes();
     panes[0].setStretchFactor(6);
@@ -154,7 +155,7 @@ export default function MarketChart({ series, theme }: Props) {
     const refs = seriesRef.current;
     if (refs === null || chartRef.current === null) return;
     refs.candles.setData(series.candles);
-    refs.dailyVolume.setData(series.dailyVolume);
+    refs.volumeDaily.setData(series.volumeDaily);
     const colors = scoreColors(theme);
     BANDS.forEach((band, index) => refs.bands[index].setData(toBandData(series[band.key], colors)));
     chartRef.current.timeScale().fitContent();

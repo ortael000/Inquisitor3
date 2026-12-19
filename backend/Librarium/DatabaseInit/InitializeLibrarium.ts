@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { SENTIMENTS } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
-import { SENTIMENT_SCORES } from "../../Shared/types/analysis-datasets/GlobalAnalysisRowTypes.ts";
+import { SENTIMENT_SCORES } from "../../Shared/types/analysis-datasets/CompanyMarketSentimentDataRowTypes.ts";
 import { CANDLE_INTERVALS } from "../../Shared/types/domain/CandleTypes.ts";
 import { NEWS_FETCH_STATUSES, NEWS_PUBLISHED_PRECISIONS } from "../../Shared/types/news/NewsTypes.ts";
 import { CALL_TYPES } from "../../Shared/ValueList/CallTypes.ts";
@@ -32,11 +32,8 @@ const createCandleTable = `
 
 // One row per company and 1h candle. The scores and sectors are quoted from the shared lists. A NULL passes a CHECK.
 const allowedScores = Object.values(SENTIMENT_SCORES).join(", ");
-const sentiment1dColumn = `sentiment1d INTEGER CHECK (sentiment1d IN (${allowedScores}))`;
-// Version 12 added the 7-day score. The 1d, 3d, and 14d columns are kept (no longer read or written) so old data stays.
-const sentiment7dColumn = `sentiment7d INTEGER CHECK (sentiment7d IN (${allowedScores}))`;
-const createGlobalAnalysisTable = `
-  CREATE TABLE global_analysis_rows (
+const createCompanyMarketSentimentDataTable = `
+  CREATE TABLE company_market_sentiment_data_table (
     companyId TEXT NOT NULL,
     interval TEXT NOT NULL CHECK (interval = '1h'),
     startAt TEXT NOT NULL,
@@ -45,11 +42,9 @@ const createGlobalAnalysisTable = `
     low REAL NOT NULL CHECK (low > 0),
     close REAL NOT NULL CHECK (close > 0),
     volume INTEGER NOT NULL CHECK (volume >= 0),
-    dailyVolume INTEGER CHECK (dailyVolume >= 0),
-    ${sentiment1dColumn},
-    sentiment3d INTEGER CHECK (sentiment3d IN (${allowedScores})),
-    sentiment14d INTEGER CHECK (sentiment14d IN (${allowedScores})),
-    ${sentiment7dColumn},
+    volumeDaily INTEGER CHECK (volumeDaily >= 0),
+    sentimentBasic7d INTEGER CHECK (sentimentBasic7d IN (${allowedScores})),
+    sentimentNews1d INTEGER CHECK (sentimentNews1d IN (${allowedScores})),
     sector TEXT NOT NULL CHECK (sector IN (${quoteList(SECTORS)})),
     CHECK (high >= low),
     PRIMARY KEY (companyId, interval, startAt)
@@ -118,8 +113,8 @@ const createDailyNewsSentimentTable = `
   ) STRICT, WITHOUT ROWID;
 `;
 
-const supportedVersions: readonly unknown[] = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-const currentVersion = 12;
+const supportedVersions: readonly unknown[] = [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+const currentVersion = 13;
 
 export function initializeLibrarium(databasePath: string): void {
   mkdirSync(dirname(databasePath), { recursive: true });
@@ -161,17 +156,10 @@ export function initializeLibrarium(databasePath: string): void {
       // Version 4 adds the market candles.
       database.exec(createCandleTable);
     }
-    if (version === 5) {
-      database.exec("ALTER TABLE analysis_rows RENAME TO global_analysis_rows");
-    }
-    if (version === 5 || version === 6) {
-      database.exec(`ALTER TABLE global_analysis_rows ADD COLUMN ${sentiment1dColumn}`);
-    } else if (version === 0 || version === 2 || version === 3 || version === 4) {
-      database.exec(createGlobalAnalysisTable);
-    }
-    if (version !== 0 && version !== 2 && version !== 3 && version !== 4 && version !== currentVersion) {
-      // Version 12 adds the 7-day score to the tables created before it.
-      database.exec(`ALTER TABLE global_analysis_rows ADD COLUMN ${sentiment7dColumn}`);
+    if (version !== currentVersion) {
+      // Version 13 replaces the older data tables. Their rows are derived, so they are dropped and rebuilt by a refresh.
+      database.exec("DROP TABLE IF EXISTS analysis_rows; DROP TABLE IF EXISTS global_analysis_rows");
+      database.exec(createCompanyMarketSentimentDataTable);
     }
     if (version === 8) {
       // Version 9 turns the stored publication dates into UTC timestamps at noon.

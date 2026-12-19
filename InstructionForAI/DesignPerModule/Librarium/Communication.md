@@ -1,13 +1,13 @@
 # Communication (Librarium)
 
-Status: Tested · Scope: sentiment results, market candles, global analysis rows, news items, and call log; daily news sentiment Built (built and tested with mocks, not yet run with the real DeepSeek API) · Workbook ID: LIB-03 · Folder: `backend/Librarium/Communication/`
+Status: Tested · Scope: sentiment results, market candles, company market sentiment data rows, news items, and call log; daily news sentiment Built (built and tested with mocks, not yet run with the real DeepSeek API) · Workbook ID: LIB-03 · Folder: `backend/Librarium/Communication/`
 Module: [Librarium](Librarium.md)
 
 ## Purpose and scope
 
 Functions to write records and read them back with filters, such as company, date range, or prompt. They accept and return GlobalType types, never raw database rows.
 
-Each table has one file in `Communication/` for its reads and writes. [`SentimentResults.ts`](../../../backend/Librarium/Communication/SentimentResults.ts) owns the operations for `sentiment_results`. [`MarketCandles.ts`](../../../backend/Librarium/Communication/MarketCandles.ts) owns those for `market_candles`. [`GlobalAnalysisRows.ts`](../../../backend/Librarium/Communication/GlobalAnalysisRows.ts) owns those for `global_analysis_rows`, and [`refreshGlobalAnalysisRows.ts`](../../../backend/Librarium/Communication/refreshGlobalAnalysisRows.ts) runs the whole refresh. [`NewsItems.ts`](../../../backend/Librarium/Communication/NewsItems.ts) writes `news_items` and `news_item_companies`, and [`CallLog.ts`](../../../backend/Librarium/Communication/CallLog.ts) writes `call_log`. `insertCallLog(database, log)` adds an entry on an open connection, so a caller can include it in its own transaction. [`BackupLibrarium.ts`](../../../backend/Librarium/Communication/BackupLibrarium.ts) writes the dated backup copy.
+Each table has one file in `Communication/` for its reads and writes. [`SentimentResults.ts`](../../../backend/Librarium/Communication/SentimentResults.ts) owns the operations for `sentiment_results`. [`MarketCandles.ts`](../../../backend/Librarium/Communication/MarketCandles.ts) owns those for `market_candles`. [`CompanyMarketSentimentDataRow.ts`](../../../backend/Librarium/Communication/CompanyMarketSentimentDataRow.ts) owns those for `company_market_sentiment_data_table`, and [`refreshCompanyMarketSentimentDataRow.ts`](../../../backend/Librarium/Communication/refreshCompanyMarketSentimentDataRow.ts) runs the whole refresh. [`NewsItems.ts`](../../../backend/Librarium/Communication/NewsItems.ts) writes `news_items` and `news_item_companies`, and [`CallLog.ts`](../../../backend/Librarium/Communication/CallLog.ts) writes `call_log`. `insertCallLog(database, log)` adds an entry on an open connection, so a caller can include it in its own transaction. [`BackupLibrarium.ts`](../../../backend/Librarium/Communication/BackupLibrarium.ts) writes the dated backup copy.
 
 ## Inputs, outputs, and types
 
@@ -31,20 +31,22 @@ Inputs and outputs use the [Shared candle types](../Shared/GlobalType.md#candle-
 
 Both follow the sentiment conventions: the caller runs `initializeLibrarium` first, a connection waits up to 5 seconds, and it is closed before returning. There is no function that reads candles for display, because nothing needs one yet.
 
-### Global analysis rows
+### Company market sentiment data rows
 
-Inputs and outputs use the [Shared global analysis row types](../Shared/GlobalType.md#global-analysis-row-types). The table is derived data: every row can be rebuilt from `market_candles` and `sentiment_results`, and only the gap is recomputed.
+Inputs and outputs use the [Shared company market sentiment data row types](../Shared/GlobalType.md#company-market-sentiment-data-row-types). The table is derived data: every row can be rebuilt from `market_candles` and `sentiment_results`, and only the gap is recomputed.
 
 - `findCandles(databasePath: string, companyId: string, interval: CandleInterval, from?: string): Candle[]` (in `MarketCandles.ts`) returns the stored candles of one company and interval with `startAt` at or after `from`, oldest first. Without `from` it returns all of them. This is the first candle read, and it settles the earlier open decision on reading candles.
-- `buildGlobalAnalysisRows({ company, candles, dailyCandles, sentiments7d }): GlobalAnalysisRow[]` is pure: no database access. `candles` are the 1h candles, `dailyCandles` the 1d candles, and `sentiments7d` (`readonly SentimentResult[]`) holds the company's 7-day runs. It returns one row per 1h candle, oldest first. Lists need not be sorted.
-- `findGlobalAnalysisRows(databasePath: string, filters: GlobalAnalysisRowFilters): GlobalAnalysisRow[]` is read-only and returns stored rows newest candle first. It filters by company, sector, and candle time (`from` inclusive, `to` exclusive), keeps only the newest candle per company with `latest`, and caps the rows with `limit`. It rejects an invalid time, a start not before the end, or a limit that is not a positive whole number, and stops with an error naming the row when a stored row is invalid.
-- `saveGlobalAnalysisRows(databasePath: string, rows: readonly GlobalAnalysisRow[]): void` writes a batch in one transaction. A row whose primary key exists is overwritten, like candles. An empty batch returns immediately. An invalid row or a database error rolls back the whole batch and throws.
-- `findGlobalAnalysisGaps(databasePath: string, companyIds: readonly string[], overlapDays: number): Map<string, string | null>` is read-only. Each company that has `1h` candles appears in the map with the `from` timestamp to recompute from, or `null` meaning rebuild everything. A company without candles is absent.
-- `refreshGlobalAnalysisRows(databasePath: string, options: { companies: readonly Company[]; overlapDays: number; full: boolean }): number` runs the refresh and returns the number of rows written. `buildGlobalAnalysisRows`, `saveGlobalAnalysisRows`, and `findGlobalAnalysisGaps` live in `GlobalAnalysisRows.ts`, because only this table uses them. `refreshGlobalAnalysisRows` is in its own file.
+- `buildCompanyMarketSentimentDataRows({ company, candles, dailyCandles, sentimentsBasic7d }): CompanyMarketSentimentDataRow[]` is pure: no database access. `candles` are the 1h candles, `dailyCandles` the 1d candles, and `sentimentsBasic7d` (`readonly SentimentResult[]`) holds the company's 7-day runs. It returns one row per 1h candle, oldest first. Lists need not be sorted.
+- `findCompanyMarketSentimentDataRows(databasePath: string, filters: CompanyMarketSentimentDataRowFilters): CompanyMarketSentimentDataRow[]` is read-only and returns stored rows newest candle first. It filters by company, sector, and candle time (`from` inclusive, `to` exclusive), keeps only the newest candle per company with `latest`, and caps the rows with `limit`. It rejects an invalid time, a start not before the end, or a limit that is not a positive whole number, and stops with an error naming the row when a stored row is invalid.
+- `saveCompanyMarketSentimentDataRows(databasePath: string, rows: readonly CompanyMarketSentimentDataRow[]): void` writes a batch in one transaction. A row whose primary key exists is overwritten, like candles. An empty batch returns immediately. An invalid row or a database error rolls back the whole batch and throws.
+- `findCompanyMarketSentimentDataRowGaps(databasePath: string, companyIds: readonly string[], overlapDays: number): Map<string, string | null>` is read-only. Each company that has `1h` candles appears in the map with the `from` timestamp to recompute from, or `null` meaning rebuild everything. A company without candles is absent.
+- `refreshCompanyMarketSentimentDataRows(databasePath: string, options: { companies: readonly Company[]; overlapDays: number; full: boolean }): number` runs the refresh and returns the number of rows written. `buildCompanyMarketSentimentDataRows`, `saveCompanyMarketSentimentDataRows`, and `findCompanyMarketSentimentDataRowGaps` live in `CompanyMarketSentimentDataRow.ts`, because only this table uses them. `refreshCompanyMarketSentimentDataRows` is in its own file.
+
+`sentimentNews1d` is not loaded yet: the build writes `null` until the rule for the daily news sentiment is agreed.
 
 #### Which sentiment applies to a candle
 
-Each window is handled separately. For the candle `[s, s + 1h)` of a company, using that company's runs of the window:
+For `sentimentBasic7d`, the candle `[s, s + 1h)` of a company uses that company's 7-day runs:
 
 1. If one or more runs have `runAt` inside the candle (`s <= runAt < s + 1h`), take the earliest of them.
 2. Otherwise take the latest run before `s`.
@@ -52,15 +54,15 @@ Each window is handled separately. For the candle `[s, s + 1h)` of a company, us
 
 Example: runs at 07:30 and 10:30 give the 07:00, 08:00, and 09:00 candles the 07:30 run, and the 10:00 candle the 10:30 run. The 07:30 run is attached to a candle that opened before it, a mild look-ahead the owner accepted. The score comes from `SENTIMENT_SCORES`. The run's `sector` is ignored: runs are matched by `companyId`, and the row's `sector` is the company's canonical sector.
 
-`dailyVolume` is the `volume` of the `1d` candle whose `startAt` equals `tradingDate(candle.startAt, company.exchange)`, or `null` when none is stored.
+`volumeDaily` is the `volume` of the `1d` candle whose `startAt` equals `tradingDate(candle.startAt, company.exchange)`, or `null` when none is stored.
 
 #### Which rows are recomputed (the gap)
 
-`findGlobalAnalysisGaps` compares `global_analysis_rows` with `market_candles` for each company. It returns `null` (rebuild everything) when no row is stored, or when the number of stored rows differs from the number of `1h` candles, which catches holes in the middle. Otherwise it returns the newest stored `startAt` minus `overlapDays` days.
+`findCompanyMarketSentimentDataRowGaps` compares `company_market_sentiment_data_table` with `market_candles` for each company. It returns `null` (rebuild everything) when no row is stored, or when the number of stored rows differs from the number of `1h` candles, which catches holes in the middle. Otherwise it returns the newest stored `startAt` minus `overlapDays` days.
 
 That tail covers three things without another check. Candles re-fetched by the market data script are overwritten with their revised values. Today's daily volume, still partial when stored, is corrected. A sentiment run saved since the last refresh has a `runAt` later than the newest stored candle, so it falls inside the tail and the later candles pick it up. The Emperor passes the same overlap (5 days) as the market data script. A sentiment backfilled with a `runAt` older than the tail, or a `--full` candle reload, is picked up by `full: true`, which treats every company as `null`.
 
-`refreshGlobalAnalysisRows` then, for each company in the gap map, reads the candles from `from` (`findCandles`), the daily candles from the trading date of `from`, and for each duration (1, 3, and 14 days) the runs from `from` plus the latest run before `from` (`findSentimentResults` with `to: from` and `limit: 1`), so the first recomputed candle does not lose its sentiment. It builds the rows, saves them in one transaction per company, and returns the total. A failure throws with the company ID. The rows already saved stay valid and the next run retries the failed company, because its newest stored time did not move.
+`refreshCompanyMarketSentimentDataRows` then, for each company in the gap map, reads the candles from `from` (`findCandles`), the daily candles from the trading date of `from`, and the 7-day runs from `from` plus the latest run before `from` (`findSentimentResults` with `to: from` and `limit: 1`), so the first recomputed candle does not lose its sentiment. It builds the rows, saves them in one transaction per company, and returns the total. A failure throws with the company ID. The rows already saved stay valid and the next run retries the failed company, because its newest stored time did not move.
 
 ### News items and call log
 
@@ -83,7 +85,7 @@ That tail covers three things without another check. Candles re-fetched by the m
 - Reads and writes: The Database (LIB-01).
 - Uses: GlobalType (SHR-01) and Value List (SHR-02), whose `SECTORS` list checks the sector of each stored row, whose `COMPANIES` supply each company's exchange and sector, and whose `EXCHANGE_TIME_ZONES` feed `tradingDate` (SHR-03).
 - Read by: The Emperor MainApp (EMP-01).
-- Called by The Emperor Scripts (EMP-02), which runs `refreshGlobalAnalysisRows`.
+- Called by The Emperor Scripts (EMP-02), which runs `refreshCompanyMarketSentimentDataRows`.
 
 ## Verification
 
@@ -95,7 +97,7 @@ The candle checks run in [`MarketCandles.test.ts`](../../../backend/Librarium/Co
 
 The news checks run in [`NewsItems.test.ts`](../../../backend/Librarium/Communication/tests/NewsItems.test.ts) and [`CallLog.test.ts`](../../../backend/Librarium/Communication/tests/CallLog.test.ts) and cover an article stored once, missing company links added, a new log row on each rerun, items, links, and log rolled back together, one row per logged call, and rejection of a log with neither company nor sector.
 
-The global analysis row checks run in [`GlobalAnalysisRows.test.ts`](../../../backend/Librarium/Communication/tests/GlobalAnalysisRows.test.ts) and [`refreshGlobalAnalysisRows.test.ts`](../../../backend/Librarium/Communication/tests/refreshGlobalAnalysisRows.test.ts) . They cover, on a small temporary database:
+The company market sentiment data row checks run in [`CompanyMarketSentimentDataRow.test.ts`](../../../backend/Librarium/Communication/tests/CompanyMarketSentimentDataRow.test.ts) and [`refreshCompanyMarketSentimentDataRow.test.ts`](../../../backend/Librarium/Communication/tests/refreshCompanyMarketSentimentDataRow.test.ts) . They cover, on a small temporary database:
 - a candle before the first run keeps `null`;
 - the example above (runs at 07:30 and 10:30);
 - two runs inside one candle take the earliest;

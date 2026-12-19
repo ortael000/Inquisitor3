@@ -1,13 +1,13 @@
 // Verifies that rows become ascending series with gaps for missing values.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { GlobalAnalysisRow } from "../../../../../backend/Shared/types/analysis-datasets/GlobalAnalysisRowTypes.ts";
+import type { CompanyMarketSentimentDataRow } from "../../../../../backend/Shared/types/analysis-datasets/CompanyMarketSentimentDataRowTypes.ts";
 import toChartSeries from "../toChartSeries.ts";
 
-function makeRow(startAt: string, overrides: Partial<GlobalAnalysisRow> = {}): GlobalAnalysisRow {
+function makeRow(startAt: string, overrides: Partial<CompanyMarketSentimentDataRow> = {}): CompanyMarketSentimentDataRow {
   return {
     companyId: "nvidia", interval: "1h", startAt, open: 10, high: 12, low: 9, close: 11, volume: 100,
-    dailyVolume: 700, sentiment7d: 1, sector: "nasdaq-ai", ...overrides,
+    volumeDaily: 700, sentimentBasic7d: 1, sentimentNews1d: -1, sector: "nasdaq-ai", ...overrides,
   };
 }
 
@@ -17,9 +17,10 @@ test("sorts newest-first rows into ascending UTC seconds", () => {
 });
 
 test("keeps null as a gap and keeps score 0 as a value", () => {
-  const series = toChartSeries([makeRow("2026-01-01T14:00:00.000Z", { sentiment7d: 0, dailyVolume: null })]);
-  assert.deepEqual(series.sentiment7d, [{ time: 1767276000, value: 0 }]);
-  assert.deepEqual(series.dailyVolume, [{ time: 1767276000 }]);
+  const series = toChartSeries([makeRow("2026-01-01T14:00:00.000Z", { sentimentBasic7d: 0, volumeDaily: null })]);
+  assert.deepEqual(series.sentimentBasic7d, [{ time: 1767276000, value: 0 }]);
+  assert.deepEqual(series.volumeDaily, [{ time: 1767276000 }]);
+  assert.deepEqual(series.sentimentNews1d, [{ time: 1767276000, value: -1 }]);
 });
 
 test("drops a repeated candle time and handles no rows", () => {
