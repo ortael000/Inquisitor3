@@ -1,6 +1,6 @@
 # TableBuilder (Librarium)
 
-Status: Tested · Scope: sentiment results, market candles, company market sentiment data table, news tables, and call log (schema version 9). The `company_sentiment_news_result_table` table (schema version 11) is Built: the Auspex call, batch, Librarium functions, and Emperor script that fill it are built and tested with mocks but not yet run for real · Workbook ID: LIB-02 · Folder: `backend/Librarium/DatabaseInit/`
+Status: Tested · Scope: sentiment results, market candles, company market sentiment data table, news tables, and call log (schema version 14). The `company_sentiment_news_result_table` table (schema version 11) is Built: the Auspex call, batch, Librarium functions, and Emperor script that fill it are built and tested with mocks but not yet run for real · Workbook ID: LIB-02 · Folder: `backend/Librarium/DatabaseInit/`
 Module: [Librarium](Librarium.md)
 
 ## Purpose and scope
@@ -107,9 +107,19 @@ Three tables in the same file. Columns match [`NewsItemStored`](../Shared/Global
 
 The primary key is `companyId`, `day`, `latestCollectedAt`, `articleCount`. [Communication](Communication.md#daily-news-sentiment) reads and writes the table.
 
-### Schema version and upgrades
+### Schema version
 
-SQLite's `user_version` records the schema version, currently 14. Version 14 renamed the tables to end in `_table` and stores the analysis and call kinds as `company-sentiment-basic` and `company-news-collection`; the sentiment results and call log tables are rebuilt with every row copied. The initializer accepts a fresh file or any version from 2 to 14 and rejects other versions. An older file is upgraded in one transaction to the current schema without losing stored rows, except the derived data table (see version 13). Version 11 changed the key of `company_sentiment_news_result_table`: a version 10 file has its old table dropped and replaced by the new, empty one (it held only trial rows); every other table is untouched. Version 13 drops the older data table (`global_analysis_rows`, or `analysis_rows`) and creates the empty `company_market_sentiment_data_table`; `npm run run:global-analysis` fills it again from the candles and sentiment results. Reinitializing a current file preserves the stored data.
+SQLite's `user_version` records the schema version, currently 14.
+
+| File | What the initializer does |
+| --- | --- |
+| New (version 0, no tables) | Creates the seven tables and two indexes, runs every migration step, and sets the current version. |
+| Version 14 to current | Runs the steps from that version on. A current file keeps its data unchanged. |
+| Any other, including version 0 with tables | Throws `Unsupported Librarium schema version: N` and leaves the file untouched. |
+
+The migration step list is empty: its first entry will upgrade version 14 to 15. All steps run in one transaction. The function's optional second argument replaces the list, for tests.
+
+To restore a backup older than version 14, take the initializer from Git history (commit `d05a376` accepts versions 2 to 14), run it once on a copy of the backup, then use that copy with the current code.
 
 ## Dependencies
 
@@ -120,13 +130,13 @@ SQLite's `user_version` records the schema version, currently 14. Version 14 ren
 
 Tests: [`InitializeLibrarium.test.ts`](../../../backend/Librarium/DatabaseInit/tests/InitializeLibrarium.test.ts), [`MarketCandle.test.ts`](../../../backend/Librarium/Communication/tests/MarketCandle.test.ts), and [`CompanyMarketSentimentDataRow.test.ts`](../../../backend/Librarium/Communication/tests/CompanyMarketSentimentDataRow.test.ts).
 
-- A fresh file creates every table.
-- Each older version from 2 to 9 upgrades to the current version with its rows kept.
-- A version 9 file gains `company_sentiment_news_result_table`, whose rules reject a bad day, a blank rationale, a zero `articleCount`, a `latestCollectedAt` later than `runAt`, and a duplicate key; the same day with another latest collection time or count is accepted.
-- A version 10 file with an old-key table and a row ends with an empty new table and its other tables' rows intact.
-- A second initialization, including after an intervening write, keeps the data.
+- A fresh file creates every table and index.
+- An older or newer version, and a version 0 file with tables, are refused and left unchanged.
+- A migration step moves a version 14 file to 15 once; a failing step leaves the version unchanged.
+- `company_sentiment_news_result_table` rules reject a bad day, a blank rationale, a zero `articleCount`, a `latestCollectedAt` later than `runAt`, and a duplicate key; the same day with another latest collection time or count is accepted.
+- A second initialization keeps the data.
 - Each column rule rejects a bad row, including another `publishedPrecision`.
-- Before upgrading the real database, back it up, run the upgrade on a copy, and check SQLite's integrity check and row counts.
+- Before running a new migration step on the real database, back it up, run the step on a copy, and check SQLite's integrity check and row counts.
 
 ## Open decisions
 
