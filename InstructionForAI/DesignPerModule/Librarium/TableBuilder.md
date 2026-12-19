@@ -1,6 +1,6 @@
 # TableBuilder (Librarium)
 
-Status: Tested · Scope: sentiment results, market candles, company market sentiment data table, news tables, and call log (schema version 9). The data table's version 13 layout is Built (tested on a copy, not yet applied to the real database). The `daily_news_sentiment` table (schema version 11) is Built: the Auspex call, batch, Librarium functions, and Emperor script that fill it are built and tested with mocks but not yet run for real · Workbook ID: LIB-02 · Folder: `backend/Librarium/DatabaseInit/`
+Status: Tested · Scope: sentiment results, market candles, company market sentiment data table, news tables, and call log (schema version 9). The `daily_news_sentiment` table (schema version 11) is Built: the Auspex call, batch, Librarium functions, and Emperor script that fill it are built and tested with mocks but not yet run for real · Workbook ID: LIB-02 · Folder: `backend/Librarium/DatabaseInit/`
 Module: [Librarium](Librarium.md)
 
 ## Purpose and scope
@@ -42,7 +42,7 @@ The primary key is `companyId`, `interval`, `startAt`. `startAt` holds the real 
 | `volume` | `INTEGER NOT NULL`, 0 or more |
 | `volumeDaily` | `INTEGER`, null or 0 or more |
 | `sentimentBasic7d` | `INTEGER`, null or one of the `SENTIMENT_SCORES` values |
-| `sentimentNews1d` | `INTEGER`, null or one of the `SENTIMENT_SCORES` values. Not loaded yet: always null. |
+| `sentimentNews1d` | `INTEGER`, null or one of the `SENTIMENT_SCORES` values. Filled from the daily news ratings. |
 | `sector` | `TEXT NOT NULL`, one of the `SECTORS` values |
 
 The primary key is `companyId`, `interval`, `startAt`. There is no extra index. The `interval` rule is `'1h'` only, so a new candle length is a deliberate change to the rule. The score and sector lists are quoted from the shared lists, like the existing table rules.

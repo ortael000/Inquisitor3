@@ -2,6 +2,7 @@
 import { tradingDate } from "../../Shared/Helpers/tradingDate.ts";
 import type { Company } from "../../Shared/types/domain/CompanyTypes.ts";
 import { buildCompanyMarketSentimentDataRows, findCompanyMarketSentimentDataRowGaps, saveCompanyMarketSentimentDataRows } from "./CompanyMarketSentimentDataRow.ts";
+import { findCompanySentimentNewsResults } from "./DailyNewsSentiment.ts";
 import { findCandles } from "./MarketCandles.ts";
 import { findSentimentResults } from "./SentimentResults.ts";
 
@@ -32,11 +33,18 @@ export function refreshCompanyMarketSentimentDataRows(databasePath: string, opti
             ...findSentimentResults(databasePath, { companyId, windowDays, from }),
             ...findSentimentResults(databasePath, { companyId, windowDays, to: from, limit: 1 }),
           ];
+      const readNewsRuns = () => from === undefined
+        ? findCompanySentimentNewsResults(databasePath, { companyId })
+        : [
+            ...findCompanySentimentNewsResults(databasePath, { companyId, from }),
+            ...findCompanySentimentNewsResults(databasePath, { companyId, to: from, limit: 1 }),
+          ];
       const rows = buildCompanyMarketSentimentDataRows({
         company,
         candles: findCandles(databasePath, companyId, "1h", from),
         dailyCandles: findCandles(databasePath, companyId, "1d", from && tradingDate(from, company.exchange)),
         sentimentsBasic7d: readRuns(7),
+        sentimentsNews1d: readNewsRuns(),
       });
       saveCompanyMarketSentimentDataRows(databasePath, rows);
       writtenCount += rows.length;

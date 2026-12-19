@@ -1,4 +1,4 @@
-// Finds the company-days of stored news that still need a sentiment rating, and saves the ratings.
+// Finds the company-days of stored news that still need a sentiment rating, and saves and reads the ratings.
 import { DatabaseSync } from "node:sqlite";
 import type { DailyNewsSentiment } from "../../Shared/types/analysis-results/DailyNewsSentimentTypes.ts";
 import type { StoredNews } from "../../Shared/types/news/NewsTypes.ts";
@@ -74,6 +74,37 @@ export function findDailyNewsToAnalyse(
           companyIds: findLinks.all(id).map(link => link.companyId),
         }) as unknown as StoredNews),
       }));
+  } finally {
+    database.close();
+  }
+}
+
+/** Reads the stored ratings of one company, newest run first. `from` is inclusive and `to` exclusive, both on `runAt`. */
+export function findCompanySentimentNewsResults(
+  databasePath: string,
+  { companyId, from, to, limit }: { companyId: string; from?: string; to?: string; limit?: number },
+): DailyNewsSentiment[] {
+  if (from !== undefined && !isUtcTimestamp(from) || to !== undefined && !isUtcTimestamp(to)) {
+    throw new RangeError("Expected a UTC timestamp in YYYY-MM-DDTHH:mm:ss.sssZ format.");
+  }
+  if (limit !== undefined && !isPositiveWholeNumber(limit)) {
+    throw new RangeError("The limit must be a positive whole number.");
+  }
+  const clauses = ["companyId = ?"];
+  const parameters: (string | number)[] = [companyId];
+  if (from !== undefined) { clauses.push("runAt >= ?"); parameters.push(from); }
+  if (to !== undefined) { clauses.push("runAt < ?"); parameters.push(to); }
+  if (limit !== undefined) parameters.push(limit);
+
+  const database = new DatabaseSync(databasePath, { readOnly: true });
+  try {
+    database.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
+    return database.prepare(`
+      SELECT companyId, sector, day, sentiment, rationale, latestCollectedAt, articleCount, provider, model, runAt
+      FROM daily_news_sentiment WHERE ${clauses.join(" AND ")}
+      ORDER BY runAt DESC, day DESC, latestCollectedAt DESC, articleCount DESC
+      ${limit === undefined ? "" : "LIMIT ?"}
+    `).all(...parameters).map(row => ({ ...row }) as unknown as DailyNewsSentiment);
   } finally {
     database.close();
   }

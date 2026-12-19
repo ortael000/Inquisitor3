@@ -33,26 +33,23 @@ Both follow the sentiment conventions: the caller runs `initializeLibrarium` fir
 
 ### Company market sentiment data rows
 
-Inputs and outputs use the [Shared company market sentiment data row types](../Shared/GlobalType.md#company-market-sentiment-data-row-types). The table is derived data: every row can be rebuilt from `market_candles` and `sentiment_results`, and only the gap is recomputed.
+Inputs and outputs use the [Shared company market sentiment data row types](../Shared/GlobalType.md#company-market-sentiment-data-row-types). The table is derived data: every row can be rebuilt from `market_candles`, `sentiment_results`, and `daily_news_sentiment`, and only the gap is recomputed.
 
 - `findCandles(databasePath: string, companyId: string, interval: CandleInterval, from?: string): Candle[]` (in `MarketCandles.ts`) returns the stored candles of one company and interval with `startAt` at or after `from`, oldest first. Without `from` it returns all of them. This is the first candle read, and it settles the earlier open decision on reading candles.
-- `buildCompanyMarketSentimentDataRows({ company, candles, dailyCandles, sentimentsBasic7d }): CompanyMarketSentimentDataRow[]` is pure: no database access. `candles` are the 1h candles, `dailyCandles` the 1d candles, and `sentimentsBasic7d` (`readonly SentimentResult[]`) holds the company's 7-day runs. It returns one row per 1h candle, oldest first. Lists need not be sorted.
+- `buildCompanyMarketSentimentDataRows({ company, candles, dailyCandles, sentimentsBasic7d, sentimentsNews1d }): CompanyMarketSentimentDataRow[]` is pure: no database access. `candles` are the 1h candles, `dailyCandles` the 1d candles, and `sentimentsBasic7d` (`readonly SentimentResult[]`) holds the company's 7-day runs and `sentimentsNews1d` (`readonly DailyNewsSentiment[]`) its daily news ratings. It returns one row per 1h candle, oldest first. Lists need not be sorted.
 - `findCompanyMarketSentimentDataRows(databasePath: string, filters: CompanyMarketSentimentDataRowFilters): CompanyMarketSentimentDataRow[]` is read-only and returns stored rows newest candle first. It filters by company, sector, and candle time (`from` inclusive, `to` exclusive), keeps only the newest candle per company with `latest`, and caps the rows with `limit`. It rejects an invalid time, a start not before the end, or a limit that is not a positive whole number, and stops with an error naming the row when a stored row is invalid.
 - `saveCompanyMarketSentimentDataRows(databasePath: string, rows: readonly CompanyMarketSentimentDataRow[]): void` writes a batch in one transaction. A row whose primary key exists is overwritten, like candles. An empty batch returns immediately. An invalid row or a database error rolls back the whole batch and throws.
 - `findCompanyMarketSentimentDataRowGaps(databasePath: string, companyIds: readonly string[], overlapDays: number): Map<string, string | null>` is read-only. Each company that has `1h` candles appears in the map with the `from` timestamp to recompute from, or `null` meaning rebuild everything. A company without candles is absent.
 - `refreshCompanyMarketSentimentDataRows(databasePath: string, options: { companies: readonly Company[]; overlapDays: number; full: boolean }): number` runs the refresh and returns the number of rows written. `buildCompanyMarketSentimentDataRows`, `saveCompanyMarketSentimentDataRows`, and `findCompanyMarketSentimentDataRowGaps` live in `CompanyMarketSentimentDataRow.ts`, because only this table uses them. `refreshCompanyMarketSentimentDataRows` is in its own file.
 
-`sentimentNews1d` is not loaded yet: the build writes `null` until the rule for the daily news sentiment is agreed.
-
 #### Which sentiment applies to a candle
 
-For `sentimentBasic7d`, the candle `[s, s + 1h)` of a company uses that company's 7-day runs:
+One rule for both kinds: `sentimentBasic7d` (7-day runs of `sentiment_results`) and `sentimentNews1d` (ratings of `daily_news_sentiment`, of any rated day). The candle `[s, s + 1h)` of a company takes that company's latest run of the kind with `runAt <= s + 1h`. If there is none, the value is `null`, and the candle is still kept.
 
-1. If one or more runs have `runAt` inside the candle (`s <= runAt < s + 1h`), take the earliest of them.
-2. Otherwise take the latest run before `s`.
-3. If there is none, the value is `null`, and the candle is still kept.
-
-Example: runs at 07:30 and 10:30 give the 07:00, 08:00, and 09:00 candles the 07:30 run, and the 10:00 candle the 10:30 run. The 07:30 run is attached to a candle that opened before it, a mild look-ahead the owner accepted. The score comes from `SENTIMENT_SCORES`. The run's `sector` is ignored: runs are matched by `companyId`, and the row's `sector` is the company's canonical sector.
+- A run made during a candle counts for that candle; of two, the later wins. News ratings saved at the same time are ordered by rated day.
+- No expiry: the last known score is carried forward until a newer run exists, so an old score can look current when runs stop. A query that needs fresh scores only has to check the run dates in the source tables.
+- The score comes from `SENTIMENT_SCORES`. The run's `sector` is ignored: runs are matched by `companyId`, and the row's `sector` is the company's canonical sector.
+- News ratings are read with `findCompanySentimentNewsResults` (in `DailyNewsSentiment.ts`).
 
 `volumeDaily` is the `volume` of the `1d` candle whose `startAt` equals `tradingDate(candle.startAt, company.exchange)`, or `null` when none is stored.
 
@@ -60,9 +57,9 @@ Example: runs at 07:30 and 10:30 give the 07:00, 08:00, and 09:00 candles the 07
 
 `findCompanyMarketSentimentDataRowGaps` compares `company_market_sentiment_data_table` with `market_candles` for each company. It returns `null` (rebuild everything) when no row is stored, or when the number of stored rows differs from the number of `1h` candles, which catches holes in the middle. Otherwise it returns the newest stored `startAt` minus `overlapDays` days.
 
-That tail covers three things without another check. Candles re-fetched by the market data script are overwritten with their revised values. Today's daily volume, still partial when stored, is corrected. A sentiment run saved since the last refresh has a `runAt` later than the newest stored candle, so it falls inside the tail and the later candles pick it up. The Emperor passes the same overlap (5 days) as the market data script. A sentiment backfilled with a `runAt` older than the tail, or a `--full` candle reload, is picked up by `full: true`, which treats every company as `null`.
+That tail covers three things without another check. Candles re-fetched by the market data script are overwritten with their revised values. Today's daily volume, still partial when stored, is corrected. A sentiment run or news rating saved since the last refresh has a `runAt` later than the newest stored candle, so it falls inside the tail and the later candles pick it up. The Emperor passes the same overlap (5 days) as the market data script. A sentiment run or rating added with a `runAt` older than the tail, or a `--full` candle reload, is picked up by `full: true`, which treats every company as `null`.
 
-`refreshCompanyMarketSentimentDataRows` then, for each company in the gap map, reads the candles from `from` (`findCandles`), the daily candles from the trading date of `from`, and the 7-day runs from `from` plus the latest run before `from` (`findSentimentResults` with `to: from` and `limit: 1`), so the first recomputed candle does not lose its sentiment. It builds the rows, saves them in one transaction per company, and returns the total. A failure throws with the company ID. The rows already saved stay valid and the next run retries the failed company, because its newest stored time did not move.
+`refreshCompanyMarketSentimentDataRows` then, for each company in the gap map, reads the candles from `from` (`findCandles`), the daily candles from the trading date of `from`, and, for both kinds, the runs from `from` plus the latest run before `from` (`to: from`, `limit: 1`), so the first recomputed candle does not lose its sentiment. It builds the rows, saves them in one transaction per company, and returns the total. A failure throws with the company ID. The rows already saved stay valid and the next run retries the failed company, because its newest stored time did not move.
 
 ### News items and call log
 
@@ -99,8 +96,8 @@ The news checks run in [`NewsItems.test.ts`](../../../backend/Librarium/Communic
 
 The company market sentiment data row checks run in [`CompanyMarketSentimentDataRow.test.ts`](../../../backend/Librarium/Communication/tests/CompanyMarketSentimentDataRow.test.ts) and [`refreshCompanyMarketSentimentDataRow.test.ts`](../../../backend/Librarium/Communication/tests/refreshCompanyMarketSentimentDataRow.test.ts) . They cover, on a small temporary database:
 - a candle before the first run keeps `null`;
-- the example above (runs at 07:30 and 10:30);
-- two runs inside one candle take the earliest;
+- the worked example of 17 December for both kinds;
+- two runs inside one candle take the later;
 - runs of other windows are ignored;
 - a missing daily candle gives `null`, and a hourly candle just after midnight UTC finds the right New York day;
 - a second refresh leaves the stored rows unchanged;

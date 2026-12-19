@@ -95,7 +95,7 @@ Defined in [CompanyMarketSentimentDataRowTypes.ts](../../../backend/Shared/types
 | `volume` | `number` | Volume of the `1h` candle. |
 | `volumeDaily` | `number \| null` | Volume of the `1d` candle of the candle's trading date at the company's exchange. `null` when that daily candle is not stored, for example today's. |
 | `sentimentBasic7d` | `SentimentScore \| null` | Score of the 7-day sentiment that applies to this candle. `null` when no run applies. |
-| `sentimentNews1d` | `SentimentScore \| null` | Score of the daily news sentiment. Not loaded yet: always `null`. |
+| `sentimentNews1d` | `SentimentScore \| null` | Score of the daily news rating that applies to this candle. `null` when none exists yet. |
 | `sector` | `Sector` | The canonical `Company.sector` of the company. |
 
 Which run applies to a candle is defined in [Communication](../Librarium/Communication.md#company-market-sentiment-data-rows). `sentimentBasic7d` corresponds to the 7-day window.

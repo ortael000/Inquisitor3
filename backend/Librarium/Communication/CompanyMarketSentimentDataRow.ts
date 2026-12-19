@@ -3,7 +3,8 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { tradingDate } from "../../Shared/Helpers/tradingDate.ts";
 import { isPositiveWholeNumber, isUtcTimestamp } from "../../Shared/Helpers/valueChecks.ts";
 import { SENTIMENT_SCORES, type CompanyMarketSentimentDataRow, type CompanyMarketSentimentDataRowFilters, type SentimentScore } from "../../Shared/types/analysis-datasets/CompanyMarketSentimentDataRowTypes.ts";
-import type { SentimentResult } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
+import type { DailyNewsSentiment } from "../../Shared/types/analysis-results/DailyNewsSentimentTypes.ts";
+import type { Sentiment, SentimentResult } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
 import type { Candle } from "../../Shared/types/domain/CandleTypes.ts";
 import type { Company } from "../../Shared/types/domain/CompanyTypes.ts";
 import { SECTORS } from "../../Shared/ValueList/Sectors.ts";
@@ -20,6 +21,8 @@ export interface BuildCompanyMarketSentimentDataRowsInput {
   dailyCandles: readonly Candle[];
   /** Sentiment results of the company for the 7-day window, in any order. */
   sentimentsBasic7d: readonly SentimentResult[];
+  /** Daily news sentiment ratings of the company, of any day, in any order. */
+  sentimentsNews1d: readonly DailyNewsSentiment[];
 }
 
 interface ScoredRun {
@@ -27,27 +30,23 @@ interface ScoredRun {
   score: SentimentScore;
 }
 
-function toSortedRuns(results: readonly SentimentResult[]): ScoredRun[] {
-  return results
-    .map(({ runAt, sentiment }) => ({ runAtMs: Date.parse(runAt), score: SENTIMENT_SCORES[sentiment] }))
-    .sort((a, b) => a.runAtMs - b.runAtMs);
+// Oldest first. Runs saved at the same time are ordered by the day rated, so the latest day wins.
+function toSortedRuns(results: readonly { runAt: string; sentiment: Sentiment; day?: string }[]): ScoredRun[] {
+  return [...results]
+    .sort((a, b) => Date.parse(a.runAt) - Date.parse(b.runAt) || (a.day ?? "").localeCompare(b.day ?? ""))
+    .map(({ runAt, sentiment }) => ({ runAtMs: Date.parse(runAt), score: SENTIMENT_SCORES[sentiment] }));
 }
 
-/**
- * The run that applies to the candle [startMs, endMs): the earliest run inside it, otherwise the latest run
- * before it, otherwise null.
- */
-function scoreForCandle(runs: readonly ScoredRun[], startMs: number, endMs: number): SentimentScore | null {
-  // Binary search for the first run that is not before the candle.
+/** The score of the latest run made at or before the candle's end, or null when there is none. It never expires. */
+function scoreForCandle(runs: readonly ScoredRun[], endMs: number): SentimentScore | null {
+  // Binary search for the first run after the candle's end.
   let low = 0;
   let high = runs.length;
   while (low < high) {
     const middle = (low + high) >> 1;
-    if (runs[middle]!.runAtMs < startMs) low = middle + 1;
+    if (runs[middle]!.runAtMs <= endMs) low = middle + 1;
     else high = middle;
   }
-  const inside = runs[low];
-  if (inside !== undefined && inside.runAtMs < endMs) return inside.score;
   return low > 0 ? runs[low - 1]!.score : null;
 }
 
@@ -115,7 +114,7 @@ export function findCompanyMarketSentimentDataRows(databasePath: string, filters
 
 /** Pure: joins the candles with the daily volume and the sentiment that applies to each. Oldest candle first. */
 export function buildCompanyMarketSentimentDataRows(
-  { company, candles, dailyCandles, sentimentsBasic7d }: BuildCompanyMarketSentimentDataRowsInput,
+  { company, candles, dailyCandles, sentimentsBasic7d, sentimentsNews1d }: BuildCompanyMarketSentimentDataRowsInput,
 ): CompanyMarketSentimentDataRow[] {
   for (const candle of candles) {
     if (candle.companyId !== company.companyId || candle.interval !== "1h") {
@@ -130,18 +129,17 @@ export function buildCompanyMarketSentimentDataRows(
     volumeDailys.set(daily.startAt, daily.volume);
   }
   const runsBasic7d = toSortedRuns(sentimentsBasic7d);
+  const runsNews1d = toSortedRuns(sentimentsNews1d);
 
   return [...candles]
     .sort((a, b) => (a.startAt < b.startAt ? -1 : a.startAt > b.startAt ? 1 : 0))
     .map(({ companyId, startAt, open, high, low, close, volume }): CompanyMarketSentimentDataRow => {
-      const startMs = Date.parse(startAt);
-      const endMs = startMs + hourMs;
+      const endMs = Date.parse(startAt) + hourMs;
       return {
         companyId, interval: "1h", startAt, open, high, low, close, volume,
         volumeDaily: volumeDailys.get(tradingDate(startAt, company.exchange)) ?? null,
-        sentimentBasic7d: scoreForCandle(runsBasic7d, startMs, endMs),
-        // Not loaded yet: the news rule is still to be agreed.
-        sentimentNews1d: null,
+        sentimentBasic7d: scoreForCandle(runsBasic7d, endMs),
+        sentimentNews1d: scoreForCandle(runsNews1d, endMs),
         sector: company.sector,
       };
     });

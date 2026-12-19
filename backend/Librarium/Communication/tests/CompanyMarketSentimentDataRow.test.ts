@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import type { CompanyMarketSentimentDataRow } from "../../../Shared/types/analysis-datasets/CompanyMarketSentimentDataRowTypes.ts";
+import type { DailyNewsSentiment } from "../../../Shared/types/analysis-results/DailyNewsSentimentTypes.ts";
 import type { Sentiment, SentimentResult } from "../../../Shared/types/analysis-results/SentimentResultTypes.ts";
 import type { Candle } from "../../../Shared/types/domain/CandleTypes.ts";
 import type { Company } from "../../../Shared/types/domain/CompanyTypes.ts";
@@ -39,38 +40,55 @@ function run(runAt: string, sentiment: Sentiment, windowDays: number): Sentiment
 const hours = (startHour: number, count: number): Candle[] =>
   Array.from({ length: count }, (_, index) => hourly(`2026-12-10T${String(startHour + index).padStart(2, "0")}:00:00.000Z`));
 
-test("applies the earliest run inside a candle, otherwise the latest run before it", () => {
+test("applies the latest run made by the end of each candle", () => {
   // Runs at 07:30 and 10:30: candles 07, 08, 09 use the first, candle 10 uses the second.
   const rows = buildCompanyMarketSentimentDataRows({
     company, candles: hours(7, 5), dailyCandles: [],
-    sentimentsBasic7d: [run("2026-12-10T10:30:00.000Z", "optimistic", 7), run("2026-12-10T07:30:00.000Z", "pessimistic", 7)],
+    sentimentsBasic7d: [run("2026-12-10T10:30:00.000Z", "optimistic", 7), run("2026-12-10T07:30:00.000Z", "pessimistic", 7)], sentimentsNews1d: [],
   });
   assert.deepEqual(rows.map(row => row.sentimentBasic7d), [-1, -1, -1, 1, 1]);
 });
 
-test("takes the earliest of two runs inside the same candle", () => {
+test("takes the later of two runs inside the same candle", () => {
   const rows = buildCompanyMarketSentimentDataRows({
-    company, candles: hours(7, 2), dailyCandles: [],
+    company, candles: hours(7, 2), dailyCandles: [], sentimentsNews1d: [],
     sentimentsBasic7d: [run("2026-12-10T07:40:00.000Z", "very-optimistic", 7), run("2026-12-10T07:10:00.000Z", "neutral", 7)],
   });
-  // The next candle has no run inside it, so it takes the latest run before it.
-  assert.deepEqual(rows.map(row => row.sentimentBasic7d), [0, 2]);
+  assert.deepEqual(rows.map(row => row.sentimentBasic7d), [2, 2]);
 });
 
-test("keeps candles before the first run with null, and a run at the exact start applies to that candle", () => {
+test("keeps candles before the first run with null, and a run at the exact end applies to that candle", () => {
   const rows = buildCompanyMarketSentimentDataRows({
-    company, candles: hours(7, 3), dailyCandles: [],
-    sentimentsBasic7d: [run("2026-12-10T08:00:00.000Z", "very-pessimistic", 7)],
+    company, candles: hours(7, 3), dailyCandles: [], sentimentsNews1d: [],
+    sentimentsBasic7d: [run("2026-12-10T09:00:00.000Z", "very-pessimistic", 7)],
   });
   assert.deepEqual(rows.map(row => row.sentimentBasic7d), [null, -2, -2]);
 });
 
-test("keeps all three sentiment columns independent", () => {
-  const [row] = buildCompanyMarketSentimentDataRows({
-    company, candles: hours(7, 1), dailyCandles: [],
-    sentimentsBasic7d: [run("2026-12-10T06:00:00.000Z", "optimistic", 7)],
+function news(runAt: string, sentiment: Sentiment, day = "2026-12-17"): DailyNewsSentiment {
+  return {
+    companyId: "nvidia", sector: "nasdaq-it", day, sentiment, rationale: "Text.", latestCollectedAt: runAt,
+    articleCount: 1, provider: "deepseek", model: "deepseek-flash", runAt,
+  };
+}
+
+test("fills both kinds with the same rule (worked example of 17 December)", () => {
+  const rows = buildCompanyMarketSentimentDataRows({
+    company, dailyCandles: [],
+    candles: [9, 10, 11, 12].map(hour => hourly(`2026-12-17T${String(hour).padStart(2, "0")}:00:00.000Z`)),
+    sentimentsBasic7d: [run("2026-12-17T11:20:00.000Z", "pessimistic", 7), run("2026-12-17T08:30:00.000Z", "optimistic", 7)],
+    sentimentsNews1d: [news("2026-12-17T10:30:00.000Z", "neutral"), news("2026-12-17T07:00:00.000Z", "very-optimistic")],
   });
-  assert.deepEqual([row?.sentimentBasic7d], [1]);
+  assert.deepEqual(rows.map(row => row.sentimentBasic7d), [1, 1, -1, -1]);
+  assert.deepEqual(rows.map(row => row.sentimentNews1d), [2, 0, 0, 0]);
+});
+
+test("among news ratings saved at the same time, the latest day wins", () => {
+  const rows = buildCompanyMarketSentimentDataRows({
+    company, candles: hours(7, 1), dailyCandles: [], sentimentsBasic7d: [],
+    sentimentsNews1d: [news("2026-12-10T06:00:00.000Z", "optimistic", "2026-12-09"), news("2026-12-10T06:00:00.000Z", "pessimistic", "2026-12-08")],
+  });
+  assert.equal(rows[0]?.sentimentNews1d, 1);
 });
 
 test("joins the daily volume by the trading date at the exchange, or null", () => {
@@ -79,7 +97,7 @@ test("joins the daily volume by the trading date at the exchange, or null", () =
     // 02:00Z is still 09 Dec evening in New York; 14:30Z is 10 Dec.
     candles: [hourly("2026-12-10T02:00:00.000Z"), hourly("2026-12-10T14:30:00.000Z"), hourly("2026-12-11T14:30:00.000Z")],
     dailyCandles: [daily("2026-12-09", 900), daily("2026-12-10", 1_000)],
-    sentimentsBasic7d: [],
+    sentimentsBasic7d: [], sentimentsNews1d: [],
   });
   assert.deepEqual(rows.map(row => row.volumeDaily), [900, 1_000, null]);
 });
@@ -87,7 +105,7 @@ test("joins the daily volume by the trading date at the exchange, or null", () =
 test("copies the candle fields and the company's sector, oldest first", () => {
   const rows = buildCompanyMarketSentimentDataRows({
     company, candles: [hourly("2026-12-10T15:00:00.000Z", 5), hourly("2026-12-10T14:00:00.000Z", 7)],
-    dailyCandles: [], sentimentsBasic7d: [],
+    dailyCandles: [], sentimentsBasic7d: [], sentimentsNews1d: [],
   });
   assert.deepEqual(rows[0], {
     companyId: "nvidia", interval: "1h", startAt: "2026-12-10T14:00:00.000Z", open: 10, high: 12, low: 9, close: 11,
@@ -97,7 +115,7 @@ test("copies the candle fields and the company's sector, oldest first", () => {
 });
 
 test("refuses candles of another company or interval", () => {
-  const input = { company, dailyCandles: [], sentimentsBasic7d: [] };
+  const input = { company, dailyCandles: [], sentimentsBasic7d: [], sentimentsNews1d: [] };
   assert.throws(() => buildCompanyMarketSentimentDataRows({ ...input, candles: [{ ...hourly("2026-12-10T14:00:00.000Z"), companyId: "apple" }] }), RangeError);
   assert.throws(() => buildCompanyMarketSentimentDataRows({ ...input, candles: [daily("2026-12-10", 1)] }), RangeError);
   assert.throws(() => buildCompanyMarketSentimentDataRows({ ...input, candles: [], dailyCandles: [hourly("2026-12-10T14:00:00.000Z")] }), RangeError);
@@ -157,7 +175,7 @@ test("finds the gap: null for a new or incomplete company, the tail for a comple
 
   // Every nvidia candle has a row: recompute from one day before the newest.
   saveCompanyMarketSentimentDataRows(path, buildCompanyMarketSentimentDataRows({
-    company, candles, dailyCandles: [], sentimentsBasic7d: [],
+    company, candles, dailyCandles: [], sentimentsBasic7d: [], sentimentsNews1d: [],
   }));
   assert.deepEqual(findCompanyMarketSentimentDataRowGaps(path, ids, 1), new Map([
     ["nvidia", "2026-12-11T14:30:00.000Z"], ["apple", null],

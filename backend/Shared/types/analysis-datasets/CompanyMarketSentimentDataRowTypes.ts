@@ -26,9 +26,9 @@ export interface CompanyMarketSentimentDataRow {
   volume: number;
   /** Volume of the 1d candle of the candle's trading date, or null when that daily candle is not stored. */
   volumeDaily: number | null;
-  /** Score of the 7-day sentiment that applies to the candle, or null when no run exists yet. */
+  /** Score of the latest 7-day sentiment run made by the candle's end, or null when there is none. */
   sentimentBasic7d: SentimentScore | null;
-  /** Score of the daily news sentiment that applies to the candle. Not loaded yet: always null. */
+  /** Score of the latest daily news rating made by the candle's end, or null when there is none. */
   sentimentNews1d: SentimentScore | null;
   /** The canonical sector of the company. */
   sector: Sector;

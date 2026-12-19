@@ -9,6 +9,7 @@ import type { Sentiment } from "../../../Shared/types/analysis-results/Sentiment
 import type { Candle } from "../../../Shared/types/domain/CandleTypes.ts";
 import type { Company } from "../../../Shared/types/domain/CompanyTypes.ts";
 import { initializeLibrarium } from "../../DatabaseInit/InitializeLibrarium.ts";
+import { saveDailyNewsSentiments } from "../DailyNewsSentiment.ts";
 import { saveCandles } from "../MarketCandles.ts";
 import { refreshCompanyMarketSentimentDataRows } from "../refreshCompanyMarketSentimentDataRow.ts";
 import { saveSentimentResult } from "../SentimentResults.ts";
@@ -128,6 +129,27 @@ test("full rebuilds history that the tail would not reach, such as a backfilled 
   assert.equal(rows(path)[0]?.sentimentBasic7d, null);
   refreshCompanyMarketSentimentDataRows(path, { ...options, full: true });
   assert.equal(rows(path)[0]?.sentimentBasic7d, 2);
+});
+
+function addNews(path: string, runAt: string, sentiment: Sentiment, day: string): void {
+  saveDailyNewsSentiments(path, [{
+    companyId: "nvidia", sector: "nasdaq-it", day, sentiment, rationale: "Text.", latestCollectedAt: runAt,
+    articleCount: 1, provider: "deepseek", model: "deepseek-flash", runAt,
+  }]);
+}
+
+test("a partial refresh keeps the ratings made before the recomputed range, for both kinds", () => {
+  const path = setup("before-gap.sqlite");
+  // Both ratings are far older than the 2-day overlap.
+  addRun(path, "2026-12-02T10:00:00.000Z", "optimistic");
+  addNews(path, "2026-12-02T10:00:00.000Z", "very-pessimistic", "2026-12-01");
+  addNews(path, "2026-12-01T10:00:00.000Z", "neutral", "2026-11-30");
+  refreshCompanyMarketSentimentDataRows(path, options);
+  const before = rows(path);
+  assert.equal(refreshCompanyMarketSentimentDataRows(path, options), 10);
+  assert.deepEqual(rows(path), before);
+  assert.deepEqual([before.at(-1)?.sentimentBasic7d, before.at(-1)?.sentimentNews1d], [1, -2]);
+  assert.deepEqual([before[0]?.sentimentBasic7d, before[0]?.sentimentNews1d], [null, 0]);
 });
 
 test("handles a company without candles and an empty database", () => {

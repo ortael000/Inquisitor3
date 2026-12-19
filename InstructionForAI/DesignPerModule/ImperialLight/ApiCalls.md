@@ -35,7 +35,7 @@ Types are defined in Shared: [`SentimentResult` and filters](../Shared/GlobalTyp
 
 ### Parameters of `/api/company-market-sentiment-data-rows`
 
-Same as above without `promptId` and `windowDays`, with `from` and `to` filtering the candle start (`startAt`), `latest=true` keeping the newest candle per company, and a `limit` maximum of 50,000. The response includes `sentimentBasic7d` and `sentimentNews1d` (always `null` until it is loaded). A missing score is `null`.
+Same as above without `promptId` and `windowDays`, with `from` and `to` filtering the candle start (`startAt`), `latest=true` keeping the newest candle per company, and a `limit` maximum of 50,000. The response includes `sentimentBasic7d` and `sentimentNews1d`. A missing score is `null`.
 
 ## Rules for every route
 
