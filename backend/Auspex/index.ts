@@ -1,5 +1,7 @@
 // Exposes the public Auspex analysis functions for The Emperor.
-export { batchCompanySentimentBasic } from "./GlobalFunctions/batchCompanySentimentBasic.ts";
-export { batchCompanyNewsCollection } from "./GlobalFunctions/batchCompanyNewsCollection.ts";
+export { batchCompanyAnalysis } from "./GlobalFunctions/batchCompanyAnalysis.ts";
+export { buildCompanyNewsCollection } from "./GlobalFunctions/buildCompanyNewsCollection.ts";
+export { callCompanySentimentBasic } from "./CallFunctions/callCompanySentimentBasic.ts";
+export { callCompanySentimentNews } from "./CallFunctions/callCompanySentimentNews.ts";
+export { assertDateRange } from "./Helpers/buildNewsPrompt.ts";
 export { validateFullText } from "./Helpers/validateFullText.ts";
-export { batchCompanySentimentNews } from "./GlobalFunctions/batchCompanySentimentNews.ts";

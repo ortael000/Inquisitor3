@@ -7,7 +7,8 @@ Module: [The Emperor](TheEmperor.md)
 
 Manual scripts run sector sentiment research and store the successful results in Librarium. A [market data script](#market-data-script) updates the stored candles.
 
-- `runCompanySentimentBasic.ts` runs the sentiment batch for the sector given by `--sector`, which must be in `SECTORS`. It replaces the per-sector scripts.
+- A script that runs analysis chooses its companies with `selectCompanyFromSector` (Shared) and passes them to Auspex. The daily news sentiment script is the exception: it takes the pending company-days from Librarium.
+- `runCompanySentimentBasic.ts` runs sentiment basic for the sector given by `--sector`, which must be in `SECTORS`. It replaces the per-sector scripts.
 - The scripts sit in five folders: `sentiment/` (`runCompanySentimentBasic.ts`, `runAndSaveAnalysis.ts`), `market/` (`runMarketCandle.ts` and its test, `updateMarketData.ts`), `analysis/` (`runCompanyMarketSentimentDataRow.ts`), `data/` (`runLibrariumBackup.ts`, `exportSentimentCsv.ts`, `exportAllTables.ts`), and `news/` (`runCompanyNewsCollection.ts`, `cleanStoredNewsTexts.ts`, and their tests).
 - The npm scripts `sentiment:sector:ai`, `sentiment:sector:it`, `sentiment:sector:automotive`, `sentiment:sector:semiconductors`, `sentiment:sector:defense`, and `api` launch this command with the matching `--sector` and the local API with `--env-file=backend/.env.local`. Node 24 is pinned in `.nvmrc` and `engines`. `sentiment:all` chains the five sector scripts with `&&`, so it runs them one after another, saves each sector as it finishes, and stops at the first one that fails.
 - `runLibrariumBackup.ts` (`npm run backup [folder]`) writes a dated copy `librarium-YYYY-MM-DD.sqlite` of the database through Librarium's `backupLibrarium`. The folder is the argument, else `BACKUP_DIR`, else `backups/` beside the database. It prints the file written and fails if that day's file exists.
@@ -27,7 +28,7 @@ Manual scripts run sector sentiment research and store the successful results in
 
 The helper initializes the default local database before invoking the supplied runner, passes the returned results and database path to the supplied saver, and returns the result count. Initialization, runner, and save errors propagate to the command.
 
-The command supplies `() => batchCompanySentimentBasic(sector)` and `saveCompanySentimentBasicResult`. Auspex owns company selection and the 7-day default. Librarium owns the table and rolls back a failed batch write. If every research call fails, the script processes zero results and exits successfully.
+The command supplies a runner and `saveCompanySentimentBasicResult`. The runner chooses the sector's companies, calls `callCompanySentimentBasic` for each window (7 days by default) through `batchCompanyAnalysis`, logs each failure, and returns the successful results. Librarium owns the table and rolls back a failed batch write. If every research call fails, the script processes zero results and exits successfully.
 
 Run the Semiconductors & Hardware Technology sector from the repository root with the DeepSeek key in `backend/.env.local`.
 
@@ -35,7 +36,7 @@ Run the Semiconductors & Hardware Technology sector from the repository root wit
 node --env-file=backend/.env.local backend/TheEmperor/Scripts/sentiment/runCompanySentimentBasic.ts --sector semiconductors-hardware
 ```
 
-The batch takes a `Sector` and optional windows and returns `Promise<CompanySentimentBasicResult[]>`. A fully successful hardware run processes 60 results across the three default windows.
+A fully successful hardware run processes 60 results across the three default windows.
 
 Run the Military Weapons & Defense Manufacturing sector with the same configuration.
 
@@ -95,7 +96,7 @@ npm script `run:global-analysis`. [`runCompanyMarketSentimentDataRow.ts`](../../
 npm script `run:news`. [`runCompanyNewsCollection.ts`](../../../backend/TheEmperor/Scripts/news/runCompanyNewsCollection.ts) collects news with Auspex and stores them with Librarium. There is no return value.
 
 - `--from` and `--to` (`YYYY-MM-DD`, both included) default to the last three UTC days, ending today.
-- `--company <companyId>` or `--sector <sector>` (not both) limit the run. Without them every company is collected, one paid DeepSeek search each. With `--sector`, a company listed in a second sector uses that sector's prompt.
+- `--company <companyId>` or `--sector <sector>` (not both) limit the run. Without them every company is collected, one paid DeepSeek search each. With `--sector`, a company listed in a second sector uses that sector's prompt. An unknown sector lists the valid names.
 - Each company is saved as soon as it is collected, in one transaction holding its items, company links, and [call log](../Shared/GlobalType.md#call-log-types) row, so an interrupted run keeps the finished companies. There is no resume: a rerun calls every selected company again. It prints one line per company (new, duplicates, fetch statuses). If a save fails, it tries to log that company with `ok` false, and the other companies continue.
 - Exit code 1 if any company failed or the options are wrong.
 
@@ -108,7 +109,7 @@ npm script `run:daily-news`. [`runCompanySentimentNews.ts`](../../../backend/The
 - Today's UTC day is rated by default, so a day can be rated several times: each time its articles change (a new collection time or count) a new row is added. Optional `--excludeToday` rates only days before today.
 - Optional `--maxCompanyDays <n>` (positive whole number, default unlimited) caps how many company-days are rated in one run, to limit paid calls.
 - It takes today's UTC date and asks Librarium for the [pending company-days](../Librarium/Communication.md#daily-news-sentiment) (days up to and including today, or only before today with `--excludeToday`). A company missing from `COMPANIES` is logged and skipped. Each remaining one becomes a `CompanySentimentNewsInput` with its `Company`.
-- It works in chunks of `SAVE_CHUNK_SIZE` (50): Auspex rates a chunk ([batch](../Auspex/GlobalFunctions.md#run-a-daily-news-batch)), then Librarium saves it, before the next chunk starts, so an interrupted run keeps the finished chunks. A rerun rates again only what is still pending: a day whose articles are unchanged since its last rating is skipped.
+- It works in chunks of `SAVE_CHUNK_SIZE` (50): Auspex rates a chunk ([batch](../Auspex/GlobalFunctions.md#run-a-company-batch)), then Librarium saves it, before the next chunk starts, so an interrupted run keeps the finished chunks. A rerun rates again only what is still pending: a day whose articles are unchanged since its last rating is skipped.
 - It logs the pending and selected counts and the saved and failed counts. Exit code 1 if any company-day failed or the option is wrong.
 
 Run it with `npm run run:daily-news -- --maxCompanyDays 10`. Tests: [`runCompanySentimentNews.test.ts`](../../../backend/TheEmperor/Scripts/sentiment/tests/runCompanySentimentNews.test.ts), with a fake DeepSeek and a temporary database.

@@ -21,7 +21,7 @@ Holds what every module shares: the global types, the sentiment ratings (`SENTIM
 - Shared imports nothing from any other module.
 - Shared holds only types, constant data, and small pure helper functions. It has no code with side effects, no file, network, or database access, and no Node-only dependency, so Imperial Light can import it in the browser.
 - Each shared type and list is defined once here. Modules import it and never keep a copy.
-- Auspex reads the company list for sector sentiment batches. The Emperor uses it to supply companies to Adeptus Financiorum and to serve the list to Imperial Light.
+- Auspex reads the company list to check and describe the companies it is given. The Emperor uses it to choose the companies to analyse, to supply companies to Adeptus Financiorum and to serve the list to Imperial Light.
 
 ## Dependencies
 

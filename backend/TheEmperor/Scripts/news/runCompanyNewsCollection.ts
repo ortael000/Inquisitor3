@@ -1,14 +1,14 @@
 // Reads the command-line options, collects the news, and stores them with one call log entry per company.
 import { parseArgs } from "node:util";
-import { batchCompanyNewsCollection } from "../../../Auspex/index.ts";
+import { assertDateRange, batchCompanyAnalysis, buildCompanyNewsCollection } from "../../../Auspex/index.ts";
 import { saveCallLog } from "../../../Librarium/Communication/CallLog.ts";
 import { saveCompanyNewsCollection } from "../../../Librarium/Communication/NewsItem.ts";
 import { initializeLibrarium } from "../../../Librarium/DatabaseInit/InitializeLibrarium.ts";
+import { selectCompanyFromSector } from "../../../Shared/Helpers/selectCompanyFromSector.ts";
 import type { Company } from "../../../Shared/types/domain/CompanyTypes.ts";
 import { NEWS_ITEM_FETCH_STATUSES, type CompanyNewsCollectionResult } from "../../../Shared/types/news/NewsTypes.ts";
 import type { NewCallLog } from "../../../Shared/types/workflows/CallLogTypes.ts";
-import { COMPANIES, isCompanyInSector } from "../../../Shared/ValueList/Companies.ts";
-import { SECTORS } from "../../../Shared/ValueList/Sectors.ts";
+import { COMPANIES } from "../../../Shared/ValueList/Companies.ts";
 import { getDatabasePath } from "../../Config/emperorConfig.ts";
 
 const dayMs = 86_400_000;
@@ -25,10 +25,7 @@ function selectCompanies(companyId: string | undefined, sectorName: string | und
     }
     return selected;
   }
-  if (sectorName === undefined) return COMPANIES;
-  const sector = SECTORS.find(value => value === sectorName);
-  if (!sector) throw new Error(`Unknown sector "${sectorName}". Provide --sector as one of: ${SECTORS.join(", ")}.`);
-  return COMPANIES.filter(company => isCompanyInSector(company, sector)).map(company => ({ ...company, sector }));
+  return selectCompanyFromSector(sectorName ?? "all");
 }
 
 // Saves one company as soon as it is collected. Returns false when the company failed.
@@ -76,13 +73,19 @@ try {
   const dateTo = values.to ?? new Date(now).toISOString().slice(0, 10);
   const dateFrom = values.from ?? new Date(now - defaultDaysBack * dayMs).toISOString().slice(0, 10);
   const companies = selectCompanies(values.company, values.sector);
+  assertDateRange(dateFrom, dateTo);
 
   const databasePath = getDatabasePath();
   initializeLibrarium(databasePath);
-  let failureCount = 0;
-  await batchCompanyNewsCollection(companies, dateFrom, dateTo, collection => {
-    if (!store(databasePath, collection)) failureCount++;
-  });
+  let doneCount = 0;
+  await batchCompanyAnalysis(
+    companies.map(company => ({ company })),
+    ({ company }) => buildCompanyNewsCollection(company, dateFrom, dateTo),
+    collection => {
+      if (store(databasePath, collection)) doneCount++;
+    },
+  );
+  const failureCount = companies.length - doneCount;
   console.log(`News from ${dateFrom} to ${dateTo}: ${companies.length - failureCount} companies done, ${failureCount} failed.`);
   if (failureCount > 0) process.exitCode = 1;
 } catch (error) {

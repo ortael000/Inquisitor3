@@ -1,6 +1,6 @@
 // Rates the stored news of each pending company-day with DeepSeek and saves the ratings, one chunk at a time.
 import { parseArgs } from "node:util";
-import { batchCompanySentimentNews } from "../../../Auspex/index.ts";
+import { batchCompanyAnalysis, callCompanySentimentNews } from "../../../Auspex/index.ts";
 import { findCompanySentimentNewsPending, saveCompanySentimentNewsResult } from "../../../Librarium/Communication/CompanySentimentNewsResult.ts";
 import { initializeLibrarium } from "../../../Librarium/DatabaseInit/InitializeLibrarium.ts";
 import type { CompanySentimentNewsInput } from "../../../Shared/types/analysis-results/CompanySentimentNewsResultTypes.ts";
@@ -30,7 +30,14 @@ try {
   console.log(`Daily news sentiment: ${inputs.length} company-days pending, ${selected.length} selected.`);
   let savedCount = 0;
   for (let start = 0; start < selected.length; start += SAVE_CHUNK_SIZE) {
-    const results = await batchCompanySentimentNews(selected.slice(start, start + SAVE_CHUNK_SIZE));
+    const outcomes = await batchCompanyAnalysis(
+      selected.slice(start, start + SAVE_CHUNK_SIZE),
+      callCompanySentimentNews,
+      (outcome, { company, day }) => {
+        if (!outcome.ok) console.error(`${company.companyId}, ${day} failed: ${outcome.failure.reason}`);
+      },
+    );
+    const results = outcomes.flatMap(outcome => outcome.ok ? [outcome.result] : []);
     saveCompanySentimentNewsResult(databasePath, results);
     savedCount += results.length;
     console.log(`Saved ${savedCount} ratings so far.`);

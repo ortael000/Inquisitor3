@@ -39,7 +39,7 @@ Limits: a video page or a site with a heavy footer can give menu text along with
 
 ## Dependencies
 
-- Used by the news call in [Call functions](CallFunctions.md) (AUS-01) and by `batchCompanyNewsCollection` in [Global functions](GlobalFunctions.md) (AUS-02). The Emperor's [stored text cleanup script](../TheEmperor/Scripts.md) uses `validateFullText`.
+- Used by the news call in [Call functions](CallFunctions.md) (AUS-01) and by `buildCompanyNewsCollection` in [Global functions](GlobalFunctions.md) (AUS-02). The Emperor's [stored text cleanup script](../TheEmperor/Scripts.md) uses `validateFullText`.
 - Uses the Shared [news types](../Shared/GlobalType.md#news-types) and [source types](../Shared/ValueList.md#call-types-and-source-types) (SHR-01, SHR-02).
 - External: the DeepSeek Fetch tool, `@mozilla/readability`, and `linkedom`.
 

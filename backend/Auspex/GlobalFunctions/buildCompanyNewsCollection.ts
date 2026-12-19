@@ -1,9 +1,7 @@
-// Collects news and their full text for several companies, a few companies at a time.
+// Collects the news about one company and their full text.
 import type { Company } from "../../Shared/types/domain/CompanyTypes.ts";
 import type { NewsItemClean, NewsItemNew, CompanyNewsCollectionCallDetails, CompanyNewsCollectionResult } from "../../Shared/types/news/NewsTypes.ts";
 import { callCompanyNewsCollection } from "../CallFunctions/callCompanyNewsCollection.ts";
-import { getDeepSeekGroupSize } from "../EnvVariable/deepSeekConfig.ts";
-import { assertDateRange } from "../Helpers/buildNewsPrompt.ts";
 import { cleanNewsItems } from "../Helpers/cleanNewsItems.ts";
 import { fetchFullText } from "../Helpers/fetchFullText.ts";
 import type { PublishedAt } from "../Helpers/readPublishedAt.ts";
@@ -40,7 +38,12 @@ async function addFullText(
   return { items: stored, dateMismatchCount, flaggedTexts };
 }
 
-async function collectCompanyNews(company: Company, dateFrom: string, dateTo: string): Promise<CompanyNewsCollectionResult> {
+/** Never throws: a failed company returns ok false with no items. The caller checks the date range first. */
+export async function buildCompanyNewsCollection(
+  company: Company,
+  dateFrom: string,
+  dateTo: string,
+): Promise<CompanyNewsCollectionResult> {
   const { companyId, sector } = company;
   const details: CompanyNewsCollectionCallDetails = {
     dateFrom, dateTo, receivedCount: 0, rejectedTypeCount: 0, rejectedDateCount: 0, rejectedUrlCount: 0,
@@ -80,36 +83,4 @@ async function collectCompanyNews(company: Company, dateFrom: string, dateTo: st
   } catch (error) {
     return failed(error instanceof Error ? error.message : "The news collection failed.");
   }
-}
-
-/**
- * Collects each company; a failed one does not stop the others. With onCollection, each collection is handed over as
- * soon as its company is done and the returned list is empty. Without it, one collection per company is returned.
- */
-export async function batchCompanyNewsCollection(
-  companies: readonly Company[],
-  dateFrom: string,
-  dateTo: string,
-  onCollection?: (collection: CompanyNewsCollectionResult) => void | Promise<void>,
-): Promise<CompanyNewsCollectionResult[]> {
-  assertDateRange(dateFrom, dateTo);
-  const groupSize = getDeepSeekGroupSize();
-  const collections: CompanyNewsCollectionResult[] = [];
-  for (let start = 0; start < companies.length; start += groupSize) {
-    const group = companies.slice(start, start + groupSize);
-    await Promise.all(group.map(async (company, index) => {
-      const collection = await collectCompanyNews(company, dateFrom, dateTo);
-      if (!onCollection) {
-        collections[start + index] = collection;
-        return;
-      }
-      try {
-        await onCollection(collection);
-      } catch (error) {
-        console.error(`${company.companyId}: the result could not be handled:`, error instanceof Error ? error.message : error);
-      }
-    }));
-    console.log(`News collected for ${start + group.length} of ${companies.length} companies.`);
-  }
-  return collections;
 }
