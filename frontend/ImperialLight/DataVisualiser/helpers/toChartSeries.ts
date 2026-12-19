@@ -17,8 +17,6 @@ export default function toChartSeries(rows: GlobalAnalysisRow[]): ChartSeriesTyp
   return {
     candles: sorted.map(({ row, time }) => ({ time, open: row.open, high: row.high, low: row.low, close: row.close })),
     dailyVolume: sorted.map(({ row, time }) => toValuePoint(time, row.dailyVolume)),
-    sentiment1d: sorted.map(({ row, time }) => toValuePoint(time, row.sentiment1d)),
-    sentiment3d: sorted.map(({ row, time }) => toValuePoint(time, row.sentiment3d)),
-    sentiment14d: sorted.map(({ row, time }) => toValuePoint(time, row.sentiment14d)),
+    sentiment7d: sorted.map(({ row, time }) => toValuePoint(time, row.sentiment7d)),
   };
 }

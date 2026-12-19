@@ -30,7 +30,7 @@ App start, providers, router, layouts, the page registry, and the pages with the
 
 ## Verification
 
-Verified on 2026-12-13 after the visual redesign: strict type check passed, `vite build` passed, and 3 automated tests cover the layout names (4 layouts). A headless Chrome run against a mock API (fake data, not the real backend) drew the empty, loaded and error states in all three layouts, with no browser errors. Not yet checked against the real MainApp.
+Strict type check, `vite build`, and automated tests of the layout names. Against a mock API, each layout draws the empty, loaded, and error states with no browser errors. Not yet checked against the real MainApp.
 
 ## Open decisions
 

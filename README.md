@@ -58,13 +58,15 @@ npm run sentiment:sector:semiconductors
 npm run sentiment:sector:defense
 ```
 
-To run all five sectors one after another, use `npm run sentiment:all`. It makes 204 paid DeepSeek calls (68 sector memberships, three windows each; NVIDIA, AMD, Broadcom, and Micron belong to two sectors). Each sector is saved when it finishes, and the chain stops at the first sector that fails, so the sectors before it stay saved.
+To run all five sectors one after another, use `npm run sentiment:all`. It makes 68 paid DeepSeek calls (68 sector memberships, one 7-day window each; NVIDIA, AMD, Broadcom, and Micron belong to two sectors). Each sector is saved when it finishes, and the chain stops at the first sector that fails, so the sectors before it stay saved.
 
 Each sector script runs `backend/TheEmperor/Scripts/sentiment/runSectorAnalysis.ts --sector <sector>`; to run a sector that has no script, add one or call the runner directly with `node --env-file=backend/.env.local backend/TheEmperor/Scripts/sentiment/runSectorAnalysis.ts --sector <sector>`. Each script passes `--env-file=backend/.env.local` to Node to load the DeepSeek key. Each command logs individual research failures, saves the successful results to `librarium.sqlite` in `DATA_DIR` (default `backend/Librarium/Database`), and prints how many results it processed. If every research call fails, the command can exit successfully with zero results. A database initialization or write error exits with code 1.
 
 ## Collect news
 
 `npm run run:news` collects the last three days of news for every company and stores each company as soon as it is done, with their full text when readable, in `librarium.sqlite`. It makes one paid DeepSeek search per company, plus a DeepSeek fetch for pages that cannot be read directly. `npm run run:news -- --company <companyId>` or `-- --sector <sector>` limits it, and `--from` and `--to` set the dates (UTC days). Publication times are stored in UTC; an article with only a date is placed at 12:00 UTC and marked with day precision. When a page read directly declares its own publication date, that date is used. Pages on the local machine or a private network are never requested. See the [script design](InstructionForAI/DesignPerModule/TheEmperor/Scripts.md#news-collection-script).
+
+`npm run run:daily-news` rates the stored news of each company and UTC day (today included) not yet rated for its current articles (a new article collected later, or a different article count, gives a new row), with DeepSeek and no web search (at most 30 articles per day, saved 50 company-days at a time). A day can be rated several times, each time its articles change; `--excludeToday` skips the current day. `npm run run:daily-news -- --maxCompanyDays <n>` limits how many company-days are rated, and so the paid calls. Its sector prompts are in `backend/Auspex/Prompts/DailyNewsSentiment/`; the shared instructions are in code. See the [script design](InstructionForAI/DesignPerModule/TheEmperor/Scripts.md#daily-news-sentiment-script).
 
 `npm run clean:news-texts` checks the stored article texts with fixed rules and lists those it would reject or clean. It writes only with `-- --apply`; back up the database first.
 
@@ -74,7 +76,9 @@ Each sector script runs `backend/TheEmperor/Scripts/sentiment/runSectorAnalysis.
 
 ## Build the global analysis rows
 
-Sentiment research uses 1-, 3-, and 14-day windows by default. After updating market data or running sentiment, `npm run run:global-analysis` fills the `global_analysis_rows` table: one row per 1h candle with its daily volume, the 1-, 3-, and 14-day sentiment scores (-2 to 2, empty when no run exists yet), and the sector. It recomputes only the recent gap. `npm run run:global-analysis -- --company <companyId>` limits it to one company, and `--full` rebuilds from scratch, for example after `run:market --full` or a sentiment backfill. See the [script design](InstructionForAI/DesignPerModule/TheEmperor/Scripts.md#global-analysis-rows-script).
+Sentiment research uses one 7-day window by default (run it daily). Results stored earlier with 1-, 3-, and 14-day windows stay readable through the `windowDays` filter of the API, but no 7-day history exists before the first 7-day run. After updating market data or running sentiment, `npm run run:global-analysis` fills the `global_analysis_rows` table: one row per 1h candle with its daily volume, the 7-day sentiment score (-2 to 2, empty when no run exists yet), and the sector. It recomputes only the recent gap. `npm run run:global-analysis -- --company <companyId>` limits it to one company, and `--full` rebuilds from scratch, for example after `run:market --full` or a sentiment backfill. See the [script design](InstructionForAI/DesignPerModule/TheEmperor/Scripts.md#global-analysis-rows-script).
+
+To try a longer 7-day history, point `DATA_DIR` to a copy of the database (such as `backend/Librarium/Database-test`) in which 14-day results were copied as 7-day results under the provider `test-14j-en-7j`. That data is artificial; to undo, delete the copy's folder.
 
 Read the merged rows through `GET /api/global-analysis-rows`. It accepts `companyId`, `sector`, `from`, `to`, `latest`, and `limit`. The time bounds filter the candle start. Use both UTC bounds or request `latest=true` to get the newest candle per company. See the [API contract](InstructionForAI/DesignPerModule/TheEmperor/MainApp.md#inputs-outputs-and-types).
 
@@ -98,6 +102,8 @@ Invoke-RestMethod 'http://127.0.0.1:3000/api/sentiment-results?sector=defense-we
 Both UTC bounds are required, unless `latest=true` returns the newest row per company and window, and filter the analysis run time. The start is inclusive and the end is exclusive. Omit the sector parameter to query across sectors. A valid request with no matches returns an empty JSON array. Other routes are `/api/health`, `/api/companies`, and `/api/sectors`. Results are capped at 1000 rows unless `limit` is set. See the [API contract and verification](InstructionForAI/DesignPerModule/TheEmperor/MainApp.md) for all filters and status codes.
 
 To export every stored result as CSV for pandas or a spreadsheet, run `npm run export:csv -- results.csv`. Omit the file name to print to the terminal.
+
+To download all current Librarium tables as an Excel workbook, run `npm run export:excel` from the repository root. It saves `Inquisitor_Data_YYYY-MM-DD.xlsx` in your Downloads folder, with one worksheet per table. Repeated exports on the same UTC date receive a numbered suffix. The command uses the system `tar` utility (Windows includes it). See the [Excel export design](InstructionForAI/DesignPerModule/TheEmperor/Scripts.md#excel-export-script).
 
 ## Back up the database
 

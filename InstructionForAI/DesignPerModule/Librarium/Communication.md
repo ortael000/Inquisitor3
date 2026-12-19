@@ -1,6 +1,6 @@
 # Communication (Librarium)
 
-Status: Tested · Scope: sentiment results and market candles (design validated and build authorized by the owner 2026-12-12); global analysis rows Tested 2026-12-13; news items and call log Tested 2026-12-16 · Workbook ID: LIB-03 · Folder: `backend/Librarium/Communication/`
+Status: Tested · Scope: sentiment results, market candles, global analysis rows, news items, and call log; daily news sentiment Built (built and tested with mocks, not yet run with the real DeepSeek API) · Workbook ID: LIB-03 · Folder: `backend/Librarium/Communication/`
 Module: [Librarium](Librarium.md)
 
 ## Purpose and scope
@@ -36,7 +36,7 @@ Both follow the sentiment conventions: the caller runs `initializeLibrarium` fir
 Inputs and outputs use the [Shared global analysis row types](../Shared/GlobalType.md#global-analysis-row-types). The table is derived data: every row can be rebuilt from `market_candles` and `sentiment_results`, and only the gap is recomputed.
 
 - `findCandles(databasePath: string, companyId: string, interval: CandleInterval, from?: string): Candle[]` (in `MarketCandles.ts`) returns the stored candles of one company and interval with `startAt` at or after `from`, oldest first. Without `from` it returns all of them. This is the first candle read, and it settles the earlier open decision on reading candles.
-- `buildGlobalAnalysisRows({ company, candles, dailyCandles, sentiments1d, sentiments3d, sentiments14d }): GlobalAnalysisRow[]` is pure: no database access. `candles` are the 1h candles, `dailyCandles` the 1d candles, and the three `readonly SentimentResult[]` lists hold the company's 1-, 3-, and 14-day runs respectively. It returns one row per 1h candle, oldest first. Lists need not be sorted.
+- `buildGlobalAnalysisRows({ company, candles, dailyCandles, sentiments7d }): GlobalAnalysisRow[]` is pure: no database access. `candles` are the 1h candles, `dailyCandles` the 1d candles, and `sentiments7d` (`readonly SentimentResult[]`) holds the company's 7-day runs. It returns one row per 1h candle, oldest first. Lists need not be sorted.
 - `findGlobalAnalysisRows(databasePath: string, filters: GlobalAnalysisRowFilters): GlobalAnalysisRow[]` is read-only and returns stored rows newest candle first. It filters by company, sector, and candle time (`from` inclusive, `to` exclusive), keeps only the newest candle per company with `latest`, and caps the rows with `limit`. It rejects an invalid time, a start not before the end, or a limit that is not a positive whole number, and stops with an error naming the row when a stored row is invalid.
 - `saveGlobalAnalysisRows(databasePath: string, rows: readonly GlobalAnalysisRow[]): void` writes a batch in one transaction. A row whose primary key exists is overwritten, like candles. An empty batch returns immediately. An invalid row or a database error rolls back the whole batch and throws.
 - `findGlobalAnalysisGaps(databasePath: string, companyIds: readonly string[], overlapDays: number): Map<string, string | null>` is read-only. Each company that has `1h` candles appears in the map with the `from` timestamp to recompute from, or `null` meaning rebuild everything. A company without candles is absent.
@@ -71,6 +71,13 @@ That tail covers three things without another check. Candles re-fetched by the m
 
 `publishedAt` is a UTC timestamp and `publishedPrecision` is stored with it (schema version 9). The types are in [Shared](../Shared/GlobalType.md#news-types). There is no read function for these tables yet.
 
+### Daily news sentiment
+
+[`DailyNewsSentiment.ts`](../../../backend/Librarium/Communication/DailyNewsSentiment.ts):
+
+- `findDailyNewsToAnalyse(databasePath, today, { maxArticles = 30, includeToday = true }): { companyId, day, articles: StoredNews[] }[]` reads the database (read-only). A company-day is a company linked to articles (`news_item_companies`) whose UTC publication day (first 10 characters of `publishedAt`) is up to and including `today` (UTC `YYYY-MM-DD`) by default (`includeToday: false` keeps only days before it). The current day creates a new row only when its (`latestCollectedAt`, `articleCount`) pair changes. Each keeps its `maxArticles` most recent articles (`publishedAt` then `id`, newest first, `MAX_ARTICLES_PER_DAY` by default). It is returned only when no stored rating for that company and day has the same `latestCollectedAt` (the [latest](../Shared/Helpers.md) `collectedAt` of the kept articles) and `articleCount` as the kept articles. So a day is rated again when a newer article is collected or the count changes, and not otherwise. Articles are complete `StoredNews` (with `companyIds` from the link table). Order: day, then company ID.
+- `saveDailyNewsSentiments(databasePath, results: readonly DailyNewsSentiment[]): void` checks every result (day format, UTC `latestCollectedAt` not later than the UTC `runAt`, positive whole `articleCount`, nonblank rationale and model; a bad one throws `RangeError` and nothing is saved), then inserts all in one transaction. Rows are never replaced: a result with the same company, day, `latestCollectedAt`, and `articleCount` as a stored one throws a clear error and nothing is saved. An empty list does nothing.
+
 ## Dependencies
 
 - Reads and writes: The Database (LIB-01).
@@ -80,21 +87,19 @@ That tail covers three things without another check. Candles re-fetched by the m
 
 ## Verification
 
-The batch writer passed offline SQLite checks for readback, empty input, identical retries, and rollback when a later row conflicts or fails a database constraint. The same checks verified that the single-result function preserves its duplicate handling.
+For sentiment results, verify readback, empty input, identical retries, and rollback when a later row conflicts or fails a database constraint, and that the single-result function keeps its duplicate handling.
 
-On 2026-12-08, a round-trip check on the default database verified all result fields, the two sentiment windows, combined filters, date bounds, and rejection of an unknown sector in a stored row.
+Verify rationale, prompt ID, and model round-tripping, the prompt ID filter, persistence after reopening, distinct results per window, inclusive start and exclusive end filters, and both duplicate-write cases. Verify that a missing or invalid start or end, or a start not earlier than the end, is rejected, and that a range wider than the stored data returns the stored results. Verify that a stored row with an unknown sector or another invalid field stops the read with a message naming the row.
 
-Verify rationale, prompt ID, and model round-tripping, the prompt ID filter, persistence after reopening, distinct 1-, 3-, and 14-day results, inclusive start and exclusive end filters, and both duplicate-write cases. Verify that a missing or invalid start or end, or a start not earlier than the end, is rejected, and that a range wider than the stored data returns the stored results. Verify that a stored row with an unknown sector or another invalid field stops the read with a message naming the row.
+The candle checks run in [`MarketCandles.test.ts`](../../../backend/Librarium/Communication/tests/MarketCandles.test.ts). For candles, verify readback, empty input, overwrite of an existing key, an identical repeat, rollback of a batch with one invalid candle, and `findLastCandleTimes` with several companies, both intervals, and an empty table.
 
-The candle checks run in [`MarketCandles.test.ts`](../../../backend/Librarium/Communication/MarketCandles.test.ts) and passed on 2026-12-12. For candles, verify readback, empty input, overwrite of an existing key, an identical repeat, rollback of a batch with one invalid candle, and `findLastCandleTimes` with several companies, both intervals, and an empty table.
+The news checks run in [`NewsItems.test.ts`](../../../backend/Librarium/Communication/tests/NewsItems.test.ts) and [`CallLog.test.ts`](../../../backend/Librarium/Communication/tests/CallLog.test.ts) and cover an article stored once, missing company links added, a new log row on each rerun, items, links, and log rolled back together, one row per logged call, and rejection of a log with neither company nor sector.
 
-The news checks run in [`NewsItems.test.ts`](../../../backend/Librarium/Communication/NewsItems.test.ts) and [`CallLog.test.ts`](../../../backend/Librarium/Communication/CallLog.test.ts) and passed on 2026-12-16: an article stored once, missing company links added, a new log row on each rerun, items, links, and log rolled back together, one row per logged call, and rejection of a log with neither company nor sector.
-
-The global analysis row checks run in [`GlobalAnalysisRows.test.ts`](../../../backend/Librarium/Communication/GlobalAnalysisRows.test.ts) and [`refreshGlobalAnalysisRows.test.ts`](../../../backend/Librarium/Communication/refreshGlobalAnalysisRows.test.ts) and passed on 2026-12-13. They cover, on a small temporary database:
+The global analysis row checks run in [`GlobalAnalysisRows.test.ts`](../../../backend/Librarium/Communication/tests/GlobalAnalysisRows.test.ts) and [`refreshGlobalAnalysisRows.test.ts`](../../../backend/Librarium/Communication/tests/refreshGlobalAnalysisRows.test.ts) . They cover, on a small temporary database:
 - a candle before the first run keeps `null`;
 - the example above (runs at 07:30 and 10:30);
 - two runs inside one candle take the earliest;
-- the 1-, 3-, and 14-day columns are independent;
+- runs of other windows are ignored;
 - a missing daily candle gives `null`, and a hourly candle just after midnight UTC finds the right New York day;
 - a second refresh leaves the stored rows unchanged;
 - a re-fetched candle with a changed volume is corrected;
@@ -103,8 +108,6 @@ The global analysis row checks run in [`GlobalAnalysisRows.test.ts`](../../../ba
 - `full: true` rebuilds everything;
 - an invalid row rolls back its batch;
 - a company that fails stops the refresh with its ID, and the companies saved before it stay.
-
-On a copy of the real database, the first refresh wrote one row per hourly candle (150,288), every row had a daily volume, 378 had a sentiment, and a second refresh rewrote only the 5-day tail (1,650 rows) and left the table unchanged. The whole refresh took about 0.1 second.
 
 ## Open decisions
 

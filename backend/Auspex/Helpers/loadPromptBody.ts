@@ -8,6 +8,7 @@ import { SECTORS } from "../../Shared/ValueList/Sectors.ts";
 const PROMPT_FOLDERS: ReadonlyMap<string, string> = new Map([
   ["sentiment", "SentimentAnalysis"],
   ["news", "NewsCollection"],
+  ["dailynews", "DailyNewsSentiment"],
 ]);
 
 export async function loadPromptBody(

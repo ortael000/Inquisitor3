@@ -58,5 +58,5 @@ The provider rejects JSON mode when web search is active, so the format is reque
 
 - Confirm the filename and front matter match the sector and analysis type.
 - Check that the source table matches the sector's sentiment prompt and that every `Type` value is in `SOURCE_TYPES`.
-- Check that the prompt works with the 1-, 3-, and 14-day default windows and with the caller's response format.
+- Check that the prompt works with the default window and with the caller's response format.
 - Walk through a new disclosure, repeated coverage of an older event, a syndicated copy, and a completed search with no qualifying items.

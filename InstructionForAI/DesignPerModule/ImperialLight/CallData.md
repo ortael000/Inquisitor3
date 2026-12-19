@@ -36,7 +36,7 @@ Functions and TanStack Query hooks that request data from MainApp with filters. 
 
 ## Verification
 
-Verified on 2026-12-13 with strict type checking and 9 automated tests: day ranges (end day kept, month and year rollover, invalid input, defaults), and the slicing (one call when under the limit, all 7 mocked rows returned once and newest first with a limit of 3, an error for a full one-hour slice). A headless browser run against a mock API loaded the lists and the rows. Not yet checked against the real MainApp.
+Strict type checking and automated tests: day ranges (end day kept, month and year rollover, invalid input, defaults), and the slicing (one call when under the limit, all 7 mocked rows returned once and newest first with a limit of 3, an error for a full one-hour slice). Against a mock API, the lists and rows load. Not yet checked against the real MainApp.
 
 ## Open decisions
 

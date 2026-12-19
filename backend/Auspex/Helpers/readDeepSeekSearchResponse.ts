@@ -9,7 +9,8 @@ function parseJson(text: string, reason: string): unknown {
   }
 }
 
-export function readDeepSeekSearchResponse(body: string): Record<string, unknown> {
+// With requireSearch false (a prompt sent without the web-search tool), no completed search is needed.
+export function readDeepSeekSearchResponse(body: string, requireSearch = true): Record<string, unknown> {
   const response = parseJson(body, "DeepSeek returned an invalid response body.");
   const choice: unknown = isRecord(response) && Array.isArray(response.choices) ? response.choices[0] : undefined;
   if (!isRecord(choice) || choice.finish_reason !== "stop" || !isRecord(choice.message)) {
@@ -23,7 +24,7 @@ export function readDeepSeekSearchResponse(body: string): Record<string, unknown
       call.status === "completed" && isRecord(call.action) && call.action.type === "search",
     ),
   );
-  if (!searched) throw new Error("DeepSeek did not complete a web search.");
+  if (requireSearch && !searched) throw new Error("DeepSeek did not complete a web search.");
   if (typeof content !== "string" || !content.trim()) {
     throw new Error("DeepSeek returned an empty assessment.");
   }

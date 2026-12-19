@@ -16,10 +16,12 @@
     "api": "node --env-file=backend/.env.local backend/TheEmperor/MainApp/Server.ts",
     "run:news": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/news/runNewsCollection.ts",
     "clean:news-texts": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/news/cleanStoredNewsTexts.ts",
+    "run:daily-news": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/sentiment/runDailyNewsSentiment.ts",
     "run:market": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/market/runMarketDataUpdate.ts",
     "run:global-analysis": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/analysis/runGlobalAnalysisRowsRefresh.ts",
     "backup": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/data/runLibrariumBackup.ts",
     "export:csv": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/data/exportSentimentCsv.ts",
+    "export:excel": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/data/exportAllTables.ts",
     "test": "node --test \"**/*.test.ts\""
   },
   "devDependencies": {

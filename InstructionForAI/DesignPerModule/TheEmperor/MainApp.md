@@ -14,7 +14,7 @@ Five read-only routes, all GET:
 - `/api/health` returns `{ "status": "ok" }`.
 - `/api/companies` returns the Shared `Company[]` list. `/api/sectors` returns the Shared `Sector[]` list.
 - `/api/sentiment-results` takes [`SentimentResultFilters`](../Shared/GlobalType.md#analysis-result-types) as query parameters and returns a JSON `SentimentResult[]` with status 200.
-- `/api/global-analysis-rows` takes [`GlobalAnalysisRowFilters`](../Shared/GlobalType.md#global-analysis-row-types) (`companyId`, `sector`, `from`, `to`, `latest`, `limit`) and returns a JSON `GlobalAnalysisRow[]`, newest candle first, with nullable `sentiment1d`, `sentiment3d`, and `sentiment14d` scores. `from` and `to` filter the candle time (`startAt`) and are required unless `latest=true`, which returns the newest candle of each company. `limit` works as below. Any other filter returns 400.
+- `/api/global-analysis-rows` takes [`GlobalAnalysisRowFilters`](../Shared/GlobalType.md#global-analysis-row-types) (`companyId`, `sector`, `from`, `to`, `latest`, `limit`) and returns a JSON `GlobalAnalysisRow[]`, newest candle first, with a nullable `sentiment7d` score. `from` and `to` filter the candle time (`startAt`) and are required unless `latest=true`, which returns the newest candle of each company. `limit` works as below. Any other filter returns 400.
 
 For `/api/sentiment-results`:
 
@@ -38,15 +38,13 @@ The response is ordered newest first, with an empty array when nothing matches. 
 
 ## Verification
 
-Verified on 2026-12-10 with Node.js 26.14.0. Strict TypeScript checking passed.
+Strict TypeScript checking. HTTP checks on a disposable SQLite database with seeded results:
 
-- A disposable SQLite database with seven seeded results passed 19 direct HTTP checks. Coverage included both sectors, omission of the sector filter, combined company, prompt, and window filters, ordering, both time boundaries, empty results, invalid parameters, and the 404, 405, and 500 responses.
-- The README example returned HTTP 200 and 51 matching Nasdaq AI records from the project database. Each returned record matched the requested sector and time range.
-- The default npm test command discovered zero test files. The HTTP checks ran separately using Node and a temporary database.
-- The hardware integration check retrieved 40 saved results using `sector=semiconductors-hardware&latest=true`. Adding `companyId` for any of the four dual members returned both default windows under the requested sector. The company and sector routes returned the Shared lists.
-- The defense integration check retrieved all 40 saved results using `sector=defense-weapons-us-europe&latest=true`. Adding `companyId=saab&windowDays=14` returned the requested assessment.
-- A disposable SQLite database verified that `/api/global-analysis-rows` returns the merged fields, requires a date range without `latest=true`, and serves the renamed route alongside the sentiment results route.
-- An offline HTTP check retrieved a saved 1-day result with `windowDays=1` and verified independent `sentiment1d`, `sentiment3d`, and `sentiment14d` scores in an hourly row.
+- every sector, the sector filter omitted, and combined company, prompt, and window filters;
+- ordering, both time boundaries, empty results, invalid parameters, and the 404, 405, and 500 responses;
+- `latest=true` per sector, and `companyId` with `windowDays` returning the requested assessment;
+- the company and sector routes return the Shared lists;
+- `/api/global-analysis-rows` returns the merged fields, requires a date range without `latest=true`, and returns the `sentiment7d` score.
 
 ## Open decisions
 

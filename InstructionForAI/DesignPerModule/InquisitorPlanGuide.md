@@ -1,33 +1,23 @@
 # Inquisitor plan workbook guide
 
-[InquisitorPlan.xlsx](../../InquisitorPlan.xlsx) records the current state of the project. Use [Global project design](GlobalProjectDesign.md#documentation-levels) to decide where each design detail belongs.
+[InquisitorPlan.xlsx](../../InquisitorPlan.xlsx) is a visual snapshot of the project for the owner, displayed by the [project map](../../Tools/ProjectMap/README.md). **Read or update it only when the owner asks.** The design Markdown is the source of truth: copy from it into the workbook, never the reverse.
 
 | Sheet | Use it to record |
 | --- | --- |
 | Main Plan | Modules, major project areas, and cross-module workflows. |
 | Module worksheets | Components and their tracked items, with links to the owning designs. |
-| Markdown | Project instructions and design documents, with their reading paths. |
 
 ## Update the workbook
 
-1. When you document a new tracked design or change its scope, contract, dependencies, or status, update the owning Markdown and workbook row in the same task.
+1. When the owner asks for an update, compare the workbook with the current design Markdown and copy over what changed.
 2. On the owning module sheet, update the component summary or the item directly below it. Record the description, design path, and current status. Use agreed type names for **Input** and **Output** when applicable. Update **Main Plan** when the module's purpose, dependencies, or overall status changes.
-3. When you add, remove, or change the status of an item, reconcile the three counts on the component summary row. Update the **Markdown** sheet when the document inventory or reading paths change.
+3. When you add, remove, or change the status of an item, reconcile the three counts on the component summary row.
 4. Save the workbook and reload it in the [V2 project map](../../Tools/ProjectMap/README.md) to check the affected item statuses and totals.
 
 
 ## Status values
 
-Every **Status** cell in the workbook, and the `Status:` line of every design document, uses one of these values, in this order:
-
-| Status | Meaning |
-| --- | --- |
-| In design | The design is being discussed and is not approved yet. |
-| Validated | The owner approved the design. Use this status until the agreed scope is built, including while implementation is underway. |
-| Built | The agreed implementation or deliverable exists. Verification is still pending. |
-| Tested | The agreed implementation or deliverable passed its verification checks, including automated tests where specified. |
-
-When only part of a component is built, keep the plain status value and state the scope next to it in the design document, for example `Status: Built · Scope: sentiment results`. A module, or any row that groups other rows, stays **In design** while any of its components is still in design.
+Every **Status** cell uses the [status values](GlobalProjectDesign.md#status-values) of the design documents. A row that groups other rows stays **In design** while any of its items is still in design.
 
 ## Main Plan
 
@@ -72,19 +62,3 @@ Each component row holds one kind of item, recorded in **Category**: for example
 Reconcile the three count cells on the component summary row whenever you add or remove a grouped item or change its status. Enter zero for an empty count. The three counts must add up to the number of grouped item rows. When an item moves from Built to Tested, it stays in Items built. The V2 project map reads each item status directly and shows Built and Tested separately.
 
 Write **Depends on** as short sentences that start with a verb. Sentences that start with Calls, Reads, Writes, Uses, or Hosts describe what this row depends on. The [project map](../../Tools/ProjectMap/README.md) draws its arrows from the IDs in those sentences. Sentences that describe the reverse direction, such as Called by or Used by, help readers but are not drawn, so record each dependency on the row that depends on the other.
-
-## Markdown worksheet
-
-Use one row per Markdown file used by the agent, or per referenced file whose availability needs to be tracked. The user's request is the starting point at Level 0. `AGENTS.md` is Level 1, and each step through the primary reading route adds one level. Place a document immediately below its parent or its preceding sibling’s branch. Put the primary parent first in **Referenced by** and record other links there and in **Points to**. Each document appears once. Update this sheet only when a document is added, removed, moved, or renamed, or when its role or links change, not when its content changes.
-
-| Column | Content |
-| --- | --- |
-| Level | Distance along the primary reading route, starting at Level 1 for `AGENTS.md`. |
-| Document | Short name used to identify the file. |
-| Repository path | Full repository-relative Markdown path. |
-| Role | Type of document, such as repository instructions, design specification, README, or skill reference. |
-| What it contains | Main subjects and responsibilities. |
-| When the agent reads it | Task or rule that triggers a read, such as repository startup, an edit in scope, or work on a particular module. |
-| Referenced by | Documents or rules that direct the agent to this file. |
-| Points to | Markdown or other relevant resources this file identifies. |
-| Availability and notes | Whether the file exists and any relevant scope or path notes. |

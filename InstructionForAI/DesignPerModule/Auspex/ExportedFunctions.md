@@ -1,6 +1,6 @@
 # Exported Functions (Auspex)
 
-Status: Tested | Workbook ID: AUS-06 | File: `backend/Auspex/index.ts`
+Status: Tested | Scope: sentiment and news batches; daily news batch Built | Workbook ID: AUS-06 | File: `backend/Auspex/index.ts`
 Module: [Auspex](Auspex.md)
 
 ## Purpose and scope
@@ -15,6 +15,8 @@ The public entry point of Auspex for The Emperor. It re-exports [`runSentimentBa
 
 The batch applies the shared default windows of 1, 3, and 14 days and controls concurrency. It returns the successful results, which may be an empty array.
 
+The index also exports `runDailyNewsSentimentBatch(inputs)`, which The Emperor calls with the company-days to rate (see [Global functions](GlobalFunctions.md#run-a-daily-news-batch)).
+
 ## Dependencies
 
 - Calls [Global functions](GlobalFunctions.md) (AUS-02).
@@ -22,4 +24,4 @@ The batch applies the shared default windows of 1, 3, and 14 days and controls c
 
 ## Verification
 
-Strict TypeScript checking and the [three-window offline check](GlobalFunctions.md#verification) exercised the public batch export.
+Strict TypeScript checking and the [batch verification](GlobalFunctions.md#verification) cover the public batch export.

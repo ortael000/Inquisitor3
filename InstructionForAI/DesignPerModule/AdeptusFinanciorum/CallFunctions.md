@@ -28,7 +28,7 @@ Any library or data error throws: unknown symbol, network failure, HTTP 429 (too
 
 ## Verification
 
-Offline tests with a fake network (`globalThis.fetch`), in [`fetchCandleBatch.test.ts`](../../../backend/AdeptusFinanciorum/GlobalFunctions/fetchCandleBatch.test.ts): the dates and options sent for a request with no `from`, a recent `from`, and a `from` older than 727 days; a library error is thrown to the caller.
+Offline tests with a fake network (`globalThis.fetch`), in [`fetchCandleBatch.test.ts`](../../../backend/AdeptusFinanciorum/GlobalFunctions/tests/fetchCandleBatch.test.ts): the dates and options sent for a request with no `from`, a recent `from`, and a `from` older than 727 days; a library error is thrown to the caller.
 
 ## Open decisions
 

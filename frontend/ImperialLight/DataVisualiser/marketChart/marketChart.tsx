@@ -1,4 +1,4 @@
-// Draws candles, daily volume and three sentiment colour bands (1d, 3d, 14d) in panes that share one time axis.
+// Draws candles, daily volume and one sentiment colour band (7d) in panes that share one time axis.
 import {
   CandlestickSeries,
   createChart,
@@ -27,13 +27,11 @@ interface SeriesRefsType {
   bands: ISeriesApi<"Histogram">[];
 }
 
-type BandKeyType = "sentiment1d" | "sentiment3d" | "sentiment14d";
+type BandKeyType = "sentiment7d";
 
 /** One band per window, top to bottom. */
 const BANDS: { key: BandKeyType; label: string }[] = [
-  { key: "sentiment1d", label: "Sentiment 1d" },
-  { key: "sentiment3d", label: "Sentiment 3d" },
-  { key: "sentiment14d", label: "Sentiment 14d" },
+  { key: "sentiment7d", label: "Sentiment 7d" },
 ];
 
 /** Colour of each score: bright red, red-orange, grey, light green, bright green. The grey follows the chart theme. */

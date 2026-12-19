@@ -1,6 +1,6 @@
 # Scripts (The Emperor)
 
-Status: Tested · Scope: market data, sector sentiment, global analysis, and news collection scripts · Workbook ID: EMP-02 · Folder: `backend/TheEmperor/Scripts/`
+Status: Tested · Scope: market data, sector sentiment, global analysis, news collection, daily news sentiment, and Excel export scripts · Workbook ID: EMP-02 · Folder: `backend/TheEmperor/Scripts/`
 Module: [The Emperor](TheEmperor.md)
 
 ## Purpose and scope
@@ -8,7 +8,7 @@ Module: [The Emperor](TheEmperor.md)
 Manual scripts run sector sentiment research and store the successful results in Librarium. A [market data script](#market-data-script) updates the stored candles.
 
 - `runSectorAnalysis.ts` runs the sentiment batch for the sector given by `--sector`, which must be in `SECTORS`. It replaces the per-sector scripts.
-- The scripts sit in five folders: `sentiment/` (`runSectorAnalysis.ts`, `runAndSaveAnalysis.ts`), `market/` (`runMarketDataUpdate.ts` and its test, `updateMarketData.ts`), `analysis/` (`runGlobalAnalysisRowsRefresh.ts`), `data/` (`runLibrariumBackup.ts`, `exportSentimentCsv.ts`), and `news/` (`runNewsCollection.ts`, `cleanStoredNewsTexts.ts`, and their tests).
+- The scripts sit in five folders: `sentiment/` (`runSectorAnalysis.ts`, `runAndSaveAnalysis.ts`), `market/` (`runMarketDataUpdate.ts` and its test, `updateMarketData.ts`), `analysis/` (`runGlobalAnalysisRowsRefresh.ts`), `data/` (`runLibrariumBackup.ts`, `exportSentimentCsv.ts`, `exportAllTables.ts`), and `news/` (`runNewsCollection.ts`, `cleanStoredNewsTexts.ts`, and their tests).
 - The npm scripts `sentiment:sector:ai`, `sentiment:sector:it`, `sentiment:sector:automotive`, `sentiment:sector:semiconductors`, `sentiment:sector:defense`, and `api` launch this command with the matching `--sector` and the local API with `--env-file=backend/.env.local`. Node 24 is pinned in `.nvmrc` and `engines`. `sentiment:all` chains the five sector scripts with `&&`, so it runs them one after another, saves each sector as it finishes, and stops at the first one that fails.
 - `runLibrariumBackup.ts` (`npm run backup [folder]`) writes a dated copy `librarium-YYYY-MM-DD.sqlite` of the database through Librarium's `backupLibrarium`. The folder is the argument, else `BACKUP_DIR`, else `backups/` beside the database. It prints the file written and fails if that day's file exists.
 - `runNewsCollection.ts` (`npm run run:news`) is described in [News collection script](#news-collection-script).
@@ -27,7 +27,7 @@ Manual scripts run sector sentiment research and store the successful results in
 
 The helper initializes the default local database before invoking the supplied runner, passes the returned results and database path to the supplied saver, and returns the result count. Initialization, runner, and save errors propagate to the command.
 
-The command supplies `() => runSentimentBatch(sector)` and `saveSentimentResults`. Auspex owns company selection and the 1-, 3-, and 14-day defaults. Librarium owns the table and rolls back a failed batch write. If every research call fails, the script processes zero results and exits successfully.
+The command supplies `() => runSentimentBatch(sector)` and `saveSentimentResults`. Auspex owns company selection and the 7-day default. Librarium owns the table and rolls back a failed batch write. If every research call fails, the script processes zero results and exits successfully.
 
 Run the Semiconductors & Hardware Technology sector from the repository root with the DeepSeek key in `backend/.env.local`.
 
@@ -73,9 +73,7 @@ Exit code 1 if any company failed or if initialization or reading the last times
 
 ### Verification
 
-With a mocked Yahoo and a temporary database: first load, second run with `from` set 5 days back, `--full`, `--full` without `--company`, one failed fetch and one failed save (others saved, exit code 1), and an unknown `--company`. They are in [`runMarketDataUpdate.test.ts`](../../../backend/TheEmperor/Scripts/market/runMarketDataUpdate.test.ts) and passed on 2026-12-12.
-
-Live check on 2026-12-12 (a Saturday), 44 companies: the first load stored 150,288 hourly and 20,670 daily candles in 45 seconds with no failure. A second run took 40 seconds and added no row. No duplicate, no daily candle dated today or on a weekend, and the sentiment results were unchanged. `--full` for one company added no row, and `--full` alone exited with code 1. A run on a trading day, with new and still-open candles, was not observed live.
+With a mocked Yahoo and a temporary database: first load, second run with `from` set 5 days back, `--full`, `--full` without `--company`, one failed fetch and one failed save (others saved, exit code 1), and an unknown `--company`. They are in [`runMarketDataUpdate.test.ts`](../../../backend/TheEmperor/Scripts/market/tests/runMarketDataUpdate.test.ts).
 
 ### Known limitations
 
@@ -101,7 +99,28 @@ npm script `run:news`. [`runNewsCollection.ts`](../../../backend/TheEmperor/Scri
 - Each company is saved as soon as it is collected, in one transaction holding its items, company links, and [call log](../Shared/GlobalType.md#call-log-types) row, so an interrupted run keeps the finished companies. There is no resume: a rerun calls every selected company again. It prints one line per company (new, duplicates, fetch statuses). If a save fails, it tries to log that company with `ok` false, and the other companies continue.
 - Exit code 1 if any company failed or the options are wrong.
 
-Run it with `npm run run:news -- --company nvidia`. Tested 2026-12-16 with [`runNewsCollection.test.ts`](../../../backend/TheEmperor/Scripts/news/runNewsCollection.test.ts) and one live NVIDIA run: 7 items received and stored, 5 with direct full text, 1 paywall, 1 without article text.
+Run it with `npm run run:news -- --company nvidia`. Tests: [`runNewsCollection.test.ts`](../../../backend/TheEmperor/Scripts/news/tests/runNewsCollection.test.ts).
+
+## Daily news sentiment script
+
+npm script `run:daily-news`. [`runDailyNewsSentiment.ts`](../../../backend/TheEmperor/Scripts/sentiment/runDailyNewsSentiment.ts) rates the stored news of each pending company-day. There is no return value.
+
+- Today's UTC day is rated by default, so a day can be rated several times: each time its articles change (a new collection time or count) a new row is added. Optional `--excludeToday` rates only days before today.
+- Optional `--maxCompanyDays <n>` (positive whole number, default unlimited) caps how many company-days are rated in one run, to limit paid calls.
+- It takes today's UTC date and asks Librarium for the [pending company-days](../Librarium/Communication.md#daily-news-sentiment) (days up to and including today, or only before today with `--excludeToday`). A company missing from `COMPANIES` is logged and skipped. Each remaining one becomes a `DailyNewsSentimentInput` with its `Company`.
+- It works in chunks of `SAVE_CHUNK_SIZE` (50): Auspex rates a chunk ([batch](../Auspex/GlobalFunctions.md#run-a-daily-news-batch)), then Librarium saves it, before the next chunk starts, so an interrupted run keeps the finished chunks. A rerun rates again only what is still pending: a day whose articles are unchanged since its last rating is skipped.
+- It logs the pending and selected counts and the saved and failed counts. Exit code 1 if any company-day failed or the option is wrong.
+
+Run it with `npm run run:daily-news -- --maxCompanyDays 10`. Tests: [`runDailyNewsSentiment.test.ts`](../../../backend/TheEmperor/Scripts/sentiment/tests/runDailyNewsSentiment.test.ts), with a fake DeepSeek and a temporary database.
+
+## Excel export script
+
+`npm run export:excel` runs `backend/TheEmperor/Scripts/data/exportAllTables.ts`. There are no command-line arguments or return value. The command reads the SQLite file from Emperor Config and saves `Inquisitor_Data_YYYY-MM-DD.xlsx` in the user's Downloads folder, using the UTC date and a numbered suffix if the filename already exists.
+
+- The export is a read-only SQLite transaction, with every non-internal table discovered from the schema. This administrative export reads raw stored rows so that all database columns and tables are represented, including new tables.
+- Each table has its own worksheet, with original column headers, frozen headers, and filters. SQLite nulls become blank cells. Long text is split into adjacent continuation columns at Excel's cell length limit, preserving complete text. Integers longer than 15 digits are exported as text to preserve precision. Binary values are represented in base64.
+- The command creates temporary workbook XML files, packages them with the system `tar` utility in ZIP format, then copies the completed workbook to Downloads without overwriting an existing file. Temporary files are cleaned up. A failed export prints its error and exits with code 1. Tables exceeding Excel's row or column limits fail explicitly.
+- Verification: the npm command exported the current database on 2026-12-19. Inspection of the saved workbook archive confirmed all seven worksheets contained their expected row counts (491,972 total). Typecheck and all 153 project tests passed.
 
 ## Dependencies
 
@@ -111,17 +130,7 @@ Run it with `npm run run:news -- --company nvidia`. Tested 2026-12-16 with [`run
 
 ## Verification
 
-With mocked DeepSeek responses, verify that each command stores every successful company and window result for its sector, prints the result count, and exits successfully. Verify that a storage failure rolls back the batch and exits with code 1.
-
-The hardware command saved and reported 40 results with mocked DeepSeek and a disposable SQLite database. The Nasdaq IT run saved 18 in the same database. The HTTP API retrieved both windows for NVIDIA, AMD, Broadcom, and Micron independently under each sector.
-
-The defense command saved and reported 40 results with mocked DeepSeek and a disposable SQLite database. The HTTP API returned all 40 under the defense sector.
-
-The automotive command passed an offline check with mocked DeepSeek responses and in-memory SQLite. It saved and reported 20 results on success and saved 19 when one company and window failed after a retry. The local API returned both windows for each company on success and handled a company and window filter. A simulated late write failure rolled back the full batch and set exit code 1.
-
-On 2026-12-08, offline checks of both script entry points used mocked DeepSeek responses and in-memory SQLite. Each script stored 18 results when all calls succeeded and 17 after either an early malformed response or a final HTTP 400. When all calls returned HTTP 401, each script reported zero results and exited with code 0. A SQLite trigger that rejected a later insert rolled back the full batch and caused each script to exit with code 1.
-
-After extracting the shared workflow, both command entry points passed offline checks using mocked DeepSeek responses and in-memory SQLite. The fixtures covered complete success, one failed request, all requests failing, and rollback and exit code 1 after a write failure. A runner error propagated without calling the saver. Strict TypeScript checking passed.
+With mocked DeepSeek responses, verify that each command stores every successful company and window result for its sector, prints the result count, and exits successfully. Verify that a storage failure rolls back the batch and exits with code 1. Also cover one failed request, all requests failing (zero results, exit code 0), and a runner error that propagates without calling the saver.
 
 ## Open decisions
 
@@ -134,4 +143,4 @@ npm script `clean:news-texts`. [`cleanStoredNewsTexts.ts`](../../../backend/TheE
 - By default it only lists and writes nothing.
 - With `-- --apply`, one transaction sets rejected texts to `null` with `fetchStatus` `error` and `fetchError` `invalid text: <reason>`, and replaces texts whose banner was removed. Flagged texts are not changed. A second run changes nothing.
 
-Back up the database before `--apply`. Tested 2026-12-16 with [`cleanStoredNewsTexts.test.ts`](../../../backend/TheEmperor/Scripts/news/cleanStoredNewsTexts.test.ts) on a temporary database, and run in list mode on the real database.
+Back up the database before `--apply`. Tests: [`cleanStoredNewsTexts.test.ts`](../../../backend/TheEmperor/Scripts/news/tests/cleanStoredNewsTexts.test.ts), on a temporary database.

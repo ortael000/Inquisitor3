@@ -1,6 +1,6 @@
 # Adeptus Financiorum
 
-Status: Tested · Language: TypeScript · Root folder: `backend/AdeptusFinanciorum/` · Design validated and build authorized by the owner 2026-12-12
+Status: Tested · Language: TypeScript · Root folder: `backend/AdeptusFinanciorum/`
 
 ## Purpose
 

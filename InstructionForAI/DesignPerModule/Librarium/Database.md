@@ -1,6 +1,6 @@
 # The Database (Librarium)
 
-Status: Tested · Scope: all Librarium tables (sentiment results, market candles, global analysis rows, news, call log) · Design validated by the owner (recorded 2026-12-06) · Workbook ID: LIB-01 · Folder: `backend/Librarium/Database/`
+Status: Tested · Scope: all Librarium tables (sentiment results, market candles, global analysis rows, news, call log, daily news sentiment) · Workbook ID: LIB-01 · Folder: `backend/Librarium/Database/`
 Module: [Librarium](Librarium.md)
 
 ## Purpose and scope
@@ -15,7 +15,7 @@ Not applicable: this component is the data store itself.
 
 Not applicable.
 
-The first load of 2026-12-12 stored 150,288 hourly and 20,670 daily candles for 44 companies (about 2 years, 16 MB for the whole database at that date; about 45 MB on 2026-12-16 with news and global analysis rows). The candle table grows by roughly 10 MB a year at 44 companies and about 45 MB a year at 200.
+About 2 years of hourly and daily candles for 44 companies take about 16 MB. The candle table grows by roughly 10 MB a year at 44 companies and about 45 MB a year at 200.
 
 ## Dependencies
 
@@ -25,8 +25,6 @@ The first load of 2026-12-12 stored 150,288 hourly and 20,670 daily candles for 
 ## Verification
 
 Verify that saved results survive closing and reopening the file and that Git ignores the default file and its sidecars.
-
-On 2026-12-08, the default database was initialized and passed SQLite's integrity check. Results survived reopening, and Git ignored the database and SQLite sidecar paths. The verification rows were removed after the checks.
 
 ## Open decisions
 

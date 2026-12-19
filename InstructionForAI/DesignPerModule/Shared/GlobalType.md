@@ -1,6 +1,6 @@
 # GlobalType (Shared)
 
-Status: Built · Scope: candle types and `Company.yahooSymbol` Tested 2026-12-12; global analysis row types Tested 2026-12-13; news and call log types Tested 2026-12-16 · Workbook ID: SHR-01 · Folder: `backend/Shared/types/`
+Status: Built · Scope: candle, `Company.yahooSymbol`, global analysis row, news, and call log types Tested; daily news sentiment types Built · Workbook ID: SHR-01 · Folder: `backend/Shared/types/`
 Module: [Shared](Shared.md)
 
 The TypeScript declarations in `backend/Shared/types/` are the source of truth for type definitions.
@@ -94,12 +94,10 @@ Defined in [GlobalAnalysisRowTypes.ts](../../../backend/Shared/types/analysis-da
 | `open`, `high`, `low`, `close` | `number` | Copied from the `1h` candle. |
 | `volume` | `number` | Volume of the `1h` candle. |
 | `dailyVolume` | `number \| null` | Volume of the `1d` candle of the candle's trading date at the company's exchange. `null` when that daily candle is not stored, for example today's. |
-| `sentiment1d` | `SentimentScore \| null` | Score of the 1-day sentiment that applies to this candle. `null` when no run applies. |
-| `sentiment3d` | `SentimentScore \| null` | Same, for the 3-day window. |
-| `sentiment14d` | `SentimentScore \| null` | Same, for the 14-day window. |
+| `sentiment7d` | `SentimentScore \| null` | Score of the 7-day sentiment that applies to this candle. `null` when no run applies. |
 | `sector` | `Sector` | The canonical `Company.sector` of the company. |
 
-Which run applies to a candle is defined in [Communication](../Librarium/Communication.md#global-analysis-rows). The three sentiment fields correspond to the 1-, 3-, and 14-day windows by duration.
+Which run applies to a candle is defined in [Communication](../Librarium/Communication.md#global-analysis-rows). The sentiment field corresponds to the 7-day window.
 
 `GlobalAnalysisRowFilters` is the query contract used by The Emperor and Librarium to read global analysis rows. All fields are optional: `companyId` (`string`), `sector` (`Sector`), `from` (inclusive) and `to` (exclusive) UTC timestamps on `startAt`, `latest` (`boolean`, keeps only the newest candle per company), and `limit` (positive whole `number`). `from` must be earlier than `to` when both are given. The API requires `from` and `to` unless `latest` is true.
 
@@ -154,6 +152,29 @@ Defined in [NewsTypes.ts](../../../backend/Shared/types/news/NewsTypes.ts) and o
 | `runAt` | `string` | UTC time of the provider call. |
 
 `NewsCallDetails` holds the counters of one news call, stored in the `details` of its [call log](#call-log-types) entry: `dateFrom` and `dateTo` (`string`), and the whole numbers `receivedCount`, `rejectedTypeCount`, `rejectedDateCount`, `rejectedUrlCount`, `duplicateCount`, `insertedCount`, `fullTextMissingCount` (rejected texts included), `dateMismatchCount` (items whose page date differs from DeepSeek's by more than one day, including those then dropped), and `textFlaggedCount` (kept texts that share little with their summary).
+
+### Daily news sentiment types
+
+Defined in [DailyNewsSentimentTypes.ts](../../../backend/Shared/types/analysis-results/DailyNewsSentimentTypes.ts) and owned by Shared. Built with the [table](../Librarium/TableBuilder.md#daily-news-sentiment-table), the [Auspex call](../Auspex/CallFunctions.md#daily-news-call) and [batch](../Auspex/GlobalFunctions.md#run-a-daily-news-batch), the Librarium [functions](../Librarium/Communication.md#daily-news-sentiment), and the Emperor [script](../TheEmperor/Scripts.md#daily-news-sentiment-script); not yet run with the real DeepSeek API.
+
+`DailyNewsSentimentInput` is what Auspex receives for one company and day: `company` (`Company`), `day` (`string`, UTC `YYYY-MM-DD`), and `articles` (`StoredNews[]`).
+
+`DailyNewsSentiment` is the stored rating. All fields are required.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `companyId` | `string` | Permanent Inquisitor company identifier. |
+| `sector` | `Sector` | Sector of the company. |
+| `day` | `string` | UTC day, `YYYY-MM-DD`. |
+| `sentiment` | `Sentiment` | Rating of the day. |
+| `rationale` | `string` | Nonblank explanation of the rating. |
+| `latestCollectedAt` | `string` | UTC timestamp (`YYYY-MM-DDTHH:mm:ss.sssZ`) of the most recent `collectedAt` among the articles read, from [`latestTimestamp`](Helpers.md). Never later than `runAt`. |
+| `articleCount` | `number` | Positive whole number of articles sent to the model, at most the daily cap. |
+| `provider` | `string` | Provider identifier. |
+| `model` | `string` | Nonblank model name. |
+| `runAt` | `string` | UTC timestamp of the run, `YYYY-MM-DDTHH:mm:ss.sssZ`. Informational: not part of the row's key, so the time of day of an analysis is read from it. |
+
+A row is identified by `companyId`, `day`, `latestCollectedAt`, and `articleCount`: a day rated again after new articles arrive gets a new row.
 
 ### Call log types
 

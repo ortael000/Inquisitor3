@@ -23,7 +23,7 @@ Requests run one at a time, with a short pause of about 300–600 ms between Yah
 
 ## Verification
 
-Offline tests in [`fetchCandleBatch.test.ts`](../../../backend/AdeptusFinanciorum/GlobalFunctions/fetchCandleBatch.test.ts), passed on 2026-12-12: empty input, several companies, and one mocked failing company that is reported while the others are returned.
+Offline tests in [`fetchCandleBatch.test.ts`](../../../backend/AdeptusFinanciorum/GlobalFunctions/tests/fetchCandleBatch.test.ts): empty input, several companies, and one mocked failing company that is reported while the others are returned.
 
 ## Open decisions
 

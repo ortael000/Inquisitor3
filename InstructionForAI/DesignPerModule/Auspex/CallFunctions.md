@@ -1,6 +1,6 @@
 # Call functions (Auspex)
 
-Status: Tested · Design validated by the owner (recorded 2026-12-06) · Workbook ID: AUS-01 · Folder: `backend/Auspex/CallFunctions/`
+Status: Tested · Scope: sentiment and news calls; daily news call Built (built and tested with mocks, not yet run with the real DeepSeek API) · Workbook ID: AUS-01 · Folder: `backend/Auspex/CallFunctions/`
 Module: [Auspex](Auspex.md)
 
 ## Purpose and scope
@@ -22,7 +22,13 @@ Each analysis call takes one prompt, one company, and one time window and return
 
 [`callDeepSeekNews`](../../../backend/Auspex/CallFunctions/callDeepSeekNews.ts) takes `promptId: string` (`<sector>.news`), one [`Company`](../Shared/GlobalType.md#company), `dateFrom: string`, and `dateTo: string` (`YYYY-MM-DD`, both included). It returns `{ ok: true; items: RawNewsItem[]; rejectedTypeCount: number; runAt: string }` or `{ ok: false; failure: RunFailure }`.
 
-It loads the [prompt](Prompts.md), appends the [response format](NewsPromptWriting.md#runtime-response-format), asks DeepSeek through [`askDeepSeek`](Helpers.md#news-helpers), and adds the queried company to the `companyIds` of every item. The format asks for a publication time with its zone, or the date alone, and `readNewsItems` converts it to UTC. Status: Tested 2026-12-16 with fake answers and one live run.
+It loads the [prompt](Prompts.md), appends the [response format](NewsPromptWriting.md#runtime-response-format), asks DeepSeek through [`askDeepSeek`](Helpers.md#ask-deepseek), and adds the queried company to the `companyIds` of every item. The format asks for a publication time with its zone, or the date alone, and [`readNewsItems`](NewsHelpers.md) converts it to UTC.
+
+## Daily news call
+
+[`callDeepSeekDailyNews`](../../../backend/Auspex/CallFunctions/callDeepSeekDailyNews.ts) takes one [`DailyNewsSentimentInput`](../Shared/GlobalType.md#daily-news-sentiment-types) and returns `{ ok: true; result: DailyNewsSentiment }` or `{ ok: false; failure: RunFailure }`.
+
+It loads the sector prompt `<sector>.dailynews` (see [Prompts](Prompts.md#daily-news-prompts)), builds the prompt with [`buildDailyNewsPrompt`](Helpers.md#daily-news-prompt), and asks DeepSeek through [`askDeepSeek`](Helpers.md#ask-deepseek) **without web search**: the model rates only the articles it is given. The answer is `{"score": integer -2 to 2, "rationale": nonblank text}`; any other score or a blank rationale fails the call. The score becomes a sentiment word with the shared `SENTIMENT_SCORES` (-2 very-pessimistic, -1 pessimistic, 0 neutral, 1 optimistic, 2 very-optimistic). `latestCollectedAt` is the latest `collectedAt` of the articles sent; `articleCount` is the number of articles sent; `provider` is `deepseek`, `model` the configured model, `runAt` the call time.
 
 ## Dependencies
 
@@ -31,17 +37,14 @@ It loads the [prompt](Prompts.md), appends the [response format](NewsPromptWriti
 
 ## Verification
 
-The hardware and Nasdaq IT mock runs confirmed that dual members use each requested sector's prompt and result metadata. The loader also rejected the hardware prompt for an ineligible company.
-
 - Verify that a valid provider response produces a complete `SentimentResult` with its rationale and call metadata.
 - For each default search window, verify that the request carries the exact UTC bounds and that `runAt` matches the upper bound.
+- Verify that a company in two sectors uses each requested sector's prompt and result metadata.
 - Verify that an unknown sector, a non-`sentiment` analysis type, an identifier with extra parts, a missing prompt file, a mismatched front matter, and a company from another sector each produce a per-company failure before any network request.
 - Verify that HTTP 429, a 5xx status, and a network failure are retried at most twice with the agreed waits, that a later success is accepted, and that HTTP 400, 401, 402, and a timeout are not retried. Verify that an HTTP failure reason includes DeepSeek's error message.
 - Verify that an answer wrapped in Markdown code fences, or preceded or followed by a sentence, is accepted, and that an answer with no JSON object fails.
 - Verify that missing, empty, whitespace-only, and non-string rationales produce a failure for the company call.
 - Check a sample provider run for an evidence-based rationale of two or three sentences. Include a completed search with no qualifying evidence and verify that it returns neutral sentiment, zero sources, and explanatory text.
-
-Strict TypeScript checking and offline fixtures passed after the extraction. The fixtures covered both current prompts, exact UTC windows, request settings, invalid prompt input and headers, retries, terminal failures, and reply validation. Earlier live NVIDIA runs completed searches and returned parseable assessments for both windows. The extraction was verified offline.
 
 ## Open decisions
 

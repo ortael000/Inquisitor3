@@ -18,7 +18,5 @@ export interface ValuePointType {
 export interface ChartSeriesType {
   candles: CandlePointType[];
   dailyVolume: ValuePointType[];
-  sentiment1d: ValuePointType[];
-  sentiment3d: ValuePointType[];
-  sentiment14d: ValuePointType[];
+  sentiment7d: ValuePointType[];
 }

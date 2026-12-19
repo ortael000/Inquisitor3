@@ -1,0 +1,47 @@
+// Rates one company's stored news of one UTC day with DeepSeek, without web search.
+import { SENTIMENT_SCORES } from "../../Shared/types/analysis-datasets/GlobalAnalysisRowTypes.ts";
+import type { DailyNewsSentiment, DailyNewsSentimentInput } from "../../Shared/types/analysis-results/DailyNewsSentimentTypes.ts";
+import { SENTIMENTS } from "../../Shared/types/analysis-results/SentimentResultTypes.ts";
+import type { RunFailure } from "../../Shared/types/workflows/RunResultTypes.ts";
+import { latestTimestamp } from "../../Shared/Helpers/latestTimestamp.ts";
+import { getDeepSeekApiKey } from "../EnvVariable/deepSeekConfig.ts";
+import { askDeepSeek } from "../Helpers/askDeepSeek.ts";
+import { buildDailyNewsPrompt } from "../Helpers/buildDailyNewsPrompt.ts";
+import { loadPromptBody } from "../Helpers/loadPromptBody.ts";
+import { deepSeekModel } from "../Helpers/postToDeepSeek.ts";
+
+export type DailyNewsCallOutcome =
+  | { ok: true; result: DailyNewsSentiment }
+  | { ok: false; failure: RunFailure };
+
+export function readDailyNewsAssessment(answer: Record<string, unknown>): Pick<DailyNewsSentiment, "sentiment" | "rationale"> {
+  const { score, rationale } = answer;
+  const sentiment = SENTIMENTS.find(value => SENTIMENT_SCORES[value] === score);
+  if (typeof score !== "number" || !sentiment) throw new Error("DeepSeek returned an invalid score.");
+  if (typeof rationale !== "string" || !rationale.trim()) {
+    throw new Error("DeepSeek returned a missing or blank rationale.");
+  }
+  return { sentiment, rationale };
+}
+
+export async function callDeepSeekDailyNews(input: DailyNewsSentimentInput): Promise<DailyNewsCallOutcome> {
+  const { company, day, articles } = input;
+  try {
+    const { body, sector } = await loadPromptBody(`${company.sector}.dailynews`, company, "dailynews");
+    const prompt = buildDailyNewsPrompt(body, input);
+    const apiKey = getDeepSeekApiKey();
+    const runAt = new Date().toISOString();
+    const assessment = await askDeepSeek(apiKey, prompt, readDailyNewsAssessment, { webSearch: false });
+    return {
+      ok: true,
+      result: {
+        ...assessment, companyId: company.companyId, sector, day, articleCount: articles.length,
+        latestCollectedAt: latestTimestamp(articles.map(article => article.collectedAt)),
+        provider: "deepseek", model: deepSeekModel, runAt,
+      },
+    };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "The daily news analysis failed.";
+    return { ok: false, failure: { companyId: company.companyId, reason } };
+  }
+}

@@ -1,6 +1,6 @@
 # Value List (Shared)
 
-Status: Built · Scope: Hardware and defense listings tested 2026-12-12; exchange time zones Tested 2026-12-13; call and source type lists Built 2026-12-16 · Workbook ID: SHR-02 · Folder: `backend/Shared/ValueList/`
+Status: Built · Scope: hardware and defense listings and exchange time zones Tested; call and source type lists and daily news limits Built · Workbook ID: SHR-02 · Folder: `backend/Shared/ValueList/`
 Module: [Shared](Shared.md)
 
 ## Purpose and scope
@@ -18,7 +18,7 @@ The files take no runtime input and export constant data. Each company has a per
 | [`backend/Shared/ValueList/Sectors.ts`](../../../backend/Shared/ValueList/Sectors.ts) | `SECTORS` | Read-only array of lowercase, hyphenated sector identifiers (`as const`). GlobalType derives `Sector` from this single source of sector values. |
 | [`backend/Shared/ValueList/CallTypes.ts`](../../../backend/Shared/ValueList/CallTypes.ts) | `CALL_TYPES`, `CallType` | Read-only list `["sentiment", "news"]` and the type derived from it. Add a value for each new kind of call. |
 | [`backend/Shared/ValueList/SourceTypes.ts`](../../../backend/Shared/ValueList/SourceTypes.ts) | `SOURCE_TYPES`, `SourceType` | Read-only list of the 15 source kinds defined [below](#call-types-and-source-types). |
-| [`backend/Shared/ValueList/SentimentWindows.ts`](../../../backend/Shared/ValueList/SentimentWindows.ts) | `SENTIMENT_WINDOWS_DAYS` | Read-only tuple `[1, 3, 14]` in days. |
+| [`backend/Shared/ValueList/SentimentWindows.ts`](../../../backend/Shared/ValueList/SentimentWindows.ts) | `SENTIMENT_WINDOWS_DAYS` | Read-only tuple `[7]` in days (one 7-day window). |
 | [`backend/Shared/ValueList/ExchangeTimeZones.ts`](../../../backend/Shared/ValueList/ExchangeTimeZones.ts) | `EXCHANGE_TIME_ZONES` | `Readonly<Record<string, string>>` from each exchange code used in `COMPANIES` to its IANA time zone (see below). |
 
 ## Logic and behavior
@@ -48,7 +48,7 @@ The list tracks one listing per company. Store the operating market identifier c
 
 For automotive companies with multiple listings or share classes, use the listing recorded in `COMPANIES`. Volkswagen uses its Xetra preferred shares and Stellantis uses its Milan listing. General Motors uses Nasdaq. [Volkswagen share data](https://annualreport2025.volkswagen-group.com/group-management-report/shares-and-bonds/share-key-figures.html), [Stellantis stock information](https://www.stellantis.com/en/investors/stock-and-shareholder-info/stock-info), [General Motors listing on Nasdaq](https://www.nasdaq.com/events/general-motors-rings-opening-bell)
 
-See the Auspex worksheet in [InquisitorPlan.xlsx](../../../InquisitorPlan.xlsx) for the corresponding sentiment prompts.
+See [Prompts](../Auspex/Prompts.md) for the corresponding sentiment prompts.
 
 ### Semiconductors & Hardware Technology listings
 
@@ -106,6 +106,8 @@ Every company has `yahooSymbol`, the symbol Yahoo Finance uses. U.S. listings (`
 | `peer` | Another company's statement about the target company. | A supplier or customer's announcement. |
 | `other` | Anything that fits none of the above. | Use sparingly. |
 
+`DAILY_NEWS_LIMITS` is not an object: [`DailyNewsLimits.ts`](../../../backend/Shared/ValueList/DailyNewsLimits.ts) exports two constants. `MAX_ARTICLES_PER_DAY` (30) is the most recent articles of one company and day sent to the model. `SAVE_CHUNK_SIZE` (50) is how many company-days are rated before their ratings are saved. `MAX_ARTICLE_CHARS` (20,000) is a safety guard on the characters of one article sent to the model, against huge texts such as call transcripts; a longer text is cut and marked `[truncated]`.
+
 ## Dependencies
 
 - Uses: GlobalType (SHR-01).
@@ -115,11 +117,5 @@ Every company has `yahooSymbol`, the symbol Yahoo Finance uses. U.S. listings (`
 ## Verification
 
 Type-check the company list against `ReadonlyArray<Company>` and confirm that `Sector` derives from `SECTORS`. Verify that the list contains the agreed companies, every company has a declared sector and a ticker and exchange for its tracked listing, and both company IDs and exchange–ticker pairs are unique. Verify that every company has a `yahooSymbol` that follows the rule above.
-
-The automotive integration check confirmed all ten approved companies, their declared sector, and uniqueness of company IDs and exchange–ticker pairs across the Shared list.
-
-The hardware integration check confirmed all 20 approved listings, the four dual memberships, and uniqueness of company IDs and exchange–ticker pairs across the 44 canonical records.
-
-The defense integration check confirmed the 20 approved listings and their market-data symbols in Shared. Company IDs, exchange–ticker pairs, and Yahoo symbols were unique across all 64 records.
 
 See the [Auspex batch verification](../Auspex/GlobalFunctions.md#verification) for checks of the Shared default windows.

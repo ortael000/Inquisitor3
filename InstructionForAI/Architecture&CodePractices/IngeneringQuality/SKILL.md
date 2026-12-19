@@ -9,11 +9,11 @@ Apply relevant principles to requested changes; the associated references are pa
 
 ## Workflow
 
-Read applicable instructions, relevant memory, current architecture, public APIs, contracts, and tests for the affected scope. Identify existing rules before proposing new ones. Make the smallest coherent change authorized by the request. Use available checks appropriate to the risk. Examples, directory structures, scores, languages, and tools in a guide are not requirements unless the project adopts them.
+Read applicable instructions, relevant memory, current architecture, public APIs, contracts, and tests for the affected scope. Identify existing rules before proposing new ones. Use available checks appropriate to the risk. Examples, directory structures, scores, languages, and tools in a guide are not requirements unless the project adopts them.
 
 ### Before building
 
-Use the [design-ready check](../../DesignPerModule/GlobalProjectDesign.md#design-ready-check) and confirm authorization for the requested build scope. Begin with a validated design unless the owner explicitly authorizes a specific step before validation. Follow [Build instructions](../BuildInstructions.md) and verify the result against the agreed acceptance criteria.
+Follow [Build instructions](../BuildInstructions.md).
 
 ## Choosing references
 

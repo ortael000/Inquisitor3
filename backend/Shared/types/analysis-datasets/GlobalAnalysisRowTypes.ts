@@ -26,12 +26,8 @@ export interface GlobalAnalysisRow {
   volume: number;
   /** Volume of the 1d candle of the candle's trading date, or null when that daily candle is not stored. */
   dailyVolume: number | null;
-  /** Score of the 1-day sentiment that applies to the candle, or null when no run exists yet. */
-  sentiment1d: SentimentScore | null;
-  /** Score of the 3-day sentiment that applies to the candle, or null when no run exists yet. */
-  sentiment3d: SentimentScore | null;
-  /** Score of the 14-day sentiment that applies to the candle, or null when no run exists yet. */
-  sentiment14d: SentimentScore | null;
+  /** Score of the 7-day sentiment that applies to the candle, or null when no run exists yet. */
+  sentiment7d: SentimentScore | null;
   /** The canonical sector of the company. */
   sector: Sector;
 }

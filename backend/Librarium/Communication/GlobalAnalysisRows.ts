@@ -18,12 +18,8 @@ export interface BuildGlobalAnalysisRowsInput {
   candles: readonly Candle[];
   /** The 1d candles that can supply the daily volume. */
   dailyCandles: readonly Candle[];
-  /** Sentiment results of the company for the 1-day window, in any order. */
-  sentiments1d: readonly SentimentResult[];
-  /** Sentiment results of the company for the 3-day window, in any order. */
-  sentiments3d: readonly SentimentResult[];
-  /** Sentiment results of the company for the 14-day window, in any order. */
-  sentiments14d: readonly SentimentResult[];
+  /** Sentiment results of the company for the 7-day window, in any order. */
+  sentiments7d: readonly SentimentResult[];
 }
 
 interface ScoredRun {
@@ -57,13 +53,13 @@ function scoreForCandle(runs: readonly ScoredRun[], startMs: number, endMs: numb
 
 // Checks the fields a reader relies on and stops the read with a message naming the row if one is invalid.
 function readStoredRow(row: Record<string, unknown>): GlobalAnalysisRow {
-  const { companyId, startAt, sector, sentiment1d, sentiment3d, sentiment14d } = row;
+  const { companyId, startAt, sector, sentiment7d } = row;
   const isScore = (value: unknown): boolean => value === null || Object.values(SENTIMENT_SCORES).some(score => score === value);
   const problem =
     typeof companyId !== "string" || !companyId.trim() ? "blank or missing company ID" :
     !isUtcTimestamp(startAt) ? "invalid candle time" :
     !SECTORS.some(value => value === sector) ? `unknown sector ${JSON.stringify(sector)}` :
-    !isScore(sentiment1d) || !isScore(sentiment3d) || !isScore(sentiment14d) ? "invalid sentiment score" :
+    !isScore(sentiment7d) ? "invalid sentiment score" :
     undefined;
   if (problem) throw new Error(`Invalid stored global analysis row (${String(companyId)}, ${String(startAt)}): ${problem}.`);
   return row as unknown as GlobalAnalysisRow;
@@ -106,7 +102,7 @@ export function findGlobalAnalysisRows(databasePath: string, filters: GlobalAnal
       : `global_analysis_rows ${where}`;
     const rows = database.prepare(`
       SELECT companyId, interval, startAt, open, high, low, close, volume, dailyVolume,
-        sentiment1d, sentiment3d, sentiment14d, sector
+        sentiment7d, sector
       FROM ${source}
       ORDER BY startAt DESC, companyId
       ${limit === undefined ? "" : "LIMIT ?"}
@@ -119,7 +115,7 @@ export function findGlobalAnalysisRows(databasePath: string, filters: GlobalAnal
 
 /** Pure: joins the candles with the daily volume and the sentiment that applies to each. Oldest candle first. */
 export function buildGlobalAnalysisRows(
-  { company, candles, dailyCandles, sentiments1d, sentiments3d, sentiments14d }: BuildGlobalAnalysisRowsInput,
+  { company, candles, dailyCandles, sentiments7d }: BuildGlobalAnalysisRowsInput,
 ): GlobalAnalysisRow[] {
   for (const candle of candles) {
     if (candle.companyId !== company.companyId || candle.interval !== "1h") {
@@ -133,9 +129,7 @@ export function buildGlobalAnalysisRows(
     }
     dailyVolumes.set(daily.startAt, daily.volume);
   }
-  const runs1d = toSortedRuns(sentiments1d);
-  const runs3d = toSortedRuns(sentiments3d);
-  const runs14d = toSortedRuns(sentiments14d);
+  const runs7d = toSortedRuns(sentiments7d);
 
   return [...candles]
     .sort((a, b) => (a.startAt < b.startAt ? -1 : a.startAt > b.startAt ? 1 : 0))
@@ -145,9 +139,7 @@ export function buildGlobalAnalysisRows(
       return {
         companyId, interval: "1h", startAt, open, high, low, close, volume,
         dailyVolume: dailyVolumes.get(tradingDate(startAt, company.exchange)) ?? null,
-        sentiment1d: scoreForCandle(runs1d, startMs, endMs),
-        sentiment3d: scoreForCandle(runs3d, startMs, endMs),
-        sentiment14d: scoreForCandle(runs14d, startMs, endMs),
+        sentiment7d: scoreForCandle(runs7d, startMs, endMs),
         sector: company.sector,
       };
     });
@@ -171,16 +163,16 @@ export function saveGlobalAnalysisRows(databasePath: string, rows: readonly Glob
     database.exec("BEGIN IMMEDIATE");
     const upsert = database.prepare(`
       INSERT INTO global_analysis_rows
-        (companyId, interval, startAt, open, high, low, close, volume, dailyVolume, sentiment1d, sentiment3d, sentiment14d, sector)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (companyId, interval, startAt, open, high, low, close, volume, dailyVolume, sentiment7d, sector)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (companyId, interval, startAt) DO UPDATE SET
         open = excluded.open, high = excluded.high, low = excluded.low, close = excluded.close,
-        volume = excluded.volume, dailyVolume = excluded.dailyVolume, sentiment1d = excluded.sentiment1d,
-        sentiment3d = excluded.sentiment3d, sentiment14d = excluded.sentiment14d, sector = excluded.sector
+        volume = excluded.volume, dailyVolume = excluded.dailyVolume,
+        sentiment7d = excluded.sentiment7d, sector = excluded.sector
     `);
     for (const row of rows) {
       upsert.run(row.companyId, row.interval, row.startAt, row.open, row.high, row.low, row.close, row.volume,
-        row.dailyVolume, row.sentiment1d, row.sentiment3d, row.sentiment14d, row.sector);
+        row.dailyVolume, row.sentiment7d, row.sector);
     }
     database.exec("COMMIT");
   } finally {

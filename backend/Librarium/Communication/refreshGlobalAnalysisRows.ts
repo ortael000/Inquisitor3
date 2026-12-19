@@ -36,9 +36,7 @@ export function refreshGlobalAnalysisRows(databasePath: string, options: Refresh
         company,
         candles: findCandles(databasePath, companyId, "1h", from),
         dailyCandles: findCandles(databasePath, companyId, "1d", from && tradingDate(from, company.exchange)),
-        sentiments1d: readRuns(1),
-        sentiments3d: readRuns(3),
-        sentiments14d: readRuns(14),
+        sentiments7d: readRuns(7),
       });
       saveGlobalAnalysisRows(databasePath, rows);
       writtenCount += rows.length;

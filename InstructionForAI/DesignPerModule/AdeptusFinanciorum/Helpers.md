@@ -42,13 +42,13 @@ A candle that has prices but breaks the value rules (a price of 0 or less, `high
 
 ## Verification
 
-Offline tests with saved sample Yahoo answers, including the known traps: a null candle, the zero-volume closing candle, an open candle, a European first hour with volume 0, a short history (Anthropic), duplicate candles, a daily candle whose UTC date differs from its exchange date, today's daily candle, and a half trading day. No test assumes a fixed number of candles per day. The tests are in [`readYahooChart.test.ts`](../../../backend/AdeptusFinanciorum/Helpers/readYahooChart.test.ts), with small real answers in `samples/`; cases Yahoo did not produce (duplicates, broken values, a date that differs from UTC) are made up inside the test. All passed on 2026-12-12. Each value rule that fails a company, and a structurally wrong answer.
+Offline tests with saved sample Yahoo answers, including the known traps: a null candle, the zero-volume closing candle, an open candle, a European first hour with volume 0, a short history (Anthropic), duplicate candles, a daily candle whose UTC date differs from its exchange date, today's daily candle, and a half trading day. No test assumes a fixed number of candles per day. The tests are in [`readYahooChart.test.ts`](../../../backend/AdeptusFinanciorum/Helpers/tests/readYahooChart.test.ts), with small real answers in `samples/`; cases Yahoo did not produce (duplicates, broken values, a date that differs from UTC) are made up inside the test. They also cover each value rule that fails a company, and a structurally wrong answer.
 
 ## Open decisions
 
 - None.
 
-## Observed in Yahoo's answers (2026-12-12)
+## Observed in Yahoo's answers
 
 - A daily candle is stamped with the session opening (09:30 in New York, 09:00 in Europe).
 - A date in the answer is a `Date`; a saved sample holds it as text. Both are accepted.

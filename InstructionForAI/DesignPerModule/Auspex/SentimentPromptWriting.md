@@ -63,5 +63,5 @@ When a completed search yields no qualifying evidence, return `neutral` with `so
 
 - Confirm the filename and front matter match the sector and analysis type.
 - Check that the source order fits the sector's highest-impact drivers and that the method covers the business models in the company list.
-- Check that the prompt works with the 1-, 3-, and 14-day default search windows and follows the caller's response format.
+- Check that the prompt works with the 7-day default search window and follows the caller's response format.
 - Walk through a material new disclosure, repeated coverage of an older event, conflicting evidence, and a completed search with no qualifying evidence. Confirm that each case leads to a clear rating and source count.

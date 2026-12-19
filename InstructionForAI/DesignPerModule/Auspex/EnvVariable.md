@@ -1,6 +1,6 @@
 # EnvVariable (Auspex)
 
-Status: Built · Design validated by the owner (recorded 2026-12-06) · Workbook ID: AUS-05 · Folder: `backend/Auspex/EnvVariable/`
+Status: Built · Workbook ID: AUS-05 · Folder: `backend/Auspex/EnvVariable/`
 Module: [Auspex](Auspex.md)
 
 ## Purpose and scope

@@ -1,6 +1,6 @@
 # Global functions (Auspex)
 
-Status: Tested | Scope: DeepSeek sentiment batching and news collection | Workbook ID: AUS-02 | Folder: `backend/Auspex/GlobalFunctions/`
+Status: Tested | Scope: DeepSeek sentiment batching and news collection; daily news batch Built (built and tested with mocks, not yet run with the real DeepSeek API) | Workbook ID: AUS-02 | Folder: `backend/Auspex/GlobalFunctions/`
 Module: [Auspex](Auspex.md)
 
 ## Purpose and scope
@@ -28,7 +28,11 @@ Returns `Promise<SentimentResult[]>` using the [shared result type](../Shared/Gl
 
 ## Run a news batch
 
-[`runNewsBatch`](../../../backend/Auspex/GlobalFunctions/runNewsBatch.ts) takes `companies: readonly Company[]`, `dateFrom`, and `dateTo`, an optional `onCollection` callback, and returns `Promise<NewsCollection[]>`. Without a callback the list has one entry per company in the given order. With it, each collection is handed over as soon as its company is done, the returned list is empty, and an error thrown by the callback is logged without stopping the other companies. It rejects a bad date range before any call. Each company uses the prompt `<company.sector>.news`. Companies run in groups of `DEEPSEEK_GROUP_SIZE` (default 5), and each company fetches at most five pages at once. The steps are call, clean, then full text. A date declared by the page replaces DeepSeek's `publishedAt` and `publishedPrecision`. The date range is then checked again, and an item outside it is dropped and counted in `rejectedDateCount`. A difference of more than one day (by calendar date when either is a date only) is counted in `dateMismatchCount`. A failed company returns `ok: false` with no items. A failed page fetch leaves `fullText` empty and does not fail the company. Tested 2026-12-16. Each collection lists in `flaggedTexts` the stored texts that share little with their summary.
+[`runNewsBatch`](../../../backend/Auspex/GlobalFunctions/runNewsBatch.ts) takes `companies: readonly Company[]`, `dateFrom`, and `dateTo`, an optional `onCollection` callback, and returns `Promise<NewsCollection[]>`. Without a callback the list has one entry per company in the given order. With it, each collection is handed over as soon as its company is done, the returned list is empty, and an error thrown by the callback is logged without stopping the other companies. It rejects a bad date range before any call. Each company uses the prompt `<company.sector>.news`. Companies run in groups of `DEEPSEEK_GROUP_SIZE` (default 5), and each company fetches at most five pages at once. The steps are call, clean, then full text, with the [news helpers](NewsHelpers.md). A date declared by the page replaces DeepSeek's `publishedAt` and `publishedPrecision`. The date range is then checked again, and an item outside it is dropped and counted in `rejectedDateCount`. A difference of more than one day (by calendar date when either is a date only) is counted in `dateMismatchCount`. A failed company returns `ok: false` with no items. A failed page fetch leaves `fullText` empty and does not fail the company. Each collection lists in `flaggedTexts` the stored texts that share little with their summary.
+
+## Run a daily news batch
+
+[`runDailyNewsSentimentBatch`](../../../backend/Auspex/GlobalFunctions/runDailyNewsSentimentBatch.ts) takes `inputs: readonly DailyNewsSentimentInput[]` and returns `Promise<DailyNewsSentiment[]>`, the successful ratings in input order. It starts the next group of company-days (`DEEPSEEK_GROUP_SIZE`, default 5) together with `Promise.all` and waits for it before the next, like the sentiment batch. A failed company-day is logged to standard error with its company and day and skipped; it never stops the others. The Emperor chooses and saves the inputs. See the [daily news call](CallFunctions.md#daily-news-call).
 
 ## Dependencies
 
@@ -37,10 +41,6 @@ Returns `Promise<SentimentResult[]>` using the [shared result type](../Shared/Gl
 
 ## Verification
 
-The three-window offline check verified 204 mocked DeepSeek requests across all five sectors. Each company received 1-, 3-, and 14-day requests with exact UTC bounds.
+With mocked DeepSeek, verify for every sector that each company receives a 7-day request with exact UTC bounds, that a company in two sectors gets sector-specific results, and that a custom window list returns one result per company and window.
 
-The hardware check validated 40 requests across 20 companies and the earlier 3- and 14-day defaults. The four companies that also qualify for Nasdaq IT produced sector-specific results in both runs. The Nasdaq AI, Nasdaq IT, and automotive batches returned 18, 18, and 20 results respectively with mocked DeepSeek.
-
-The defense check returned 40 results across the earlier 3- and 14-day defaults for 20 companies. A custom seven-day batch returned one result per company. The four existing sectors passed with their established counts in the same fixture.
-
-Strict TypeScript checking passed. Offline checks for both sectors returned all 18 results when every call succeeded and the expected 17 results after either an early malformed response or a final HTTP 400. Each batch attempted all 18 calls. When every call returned HTTP 401, the batch returned an empty array. A mismatched prompt and duplicate windows still caused the batch to reject before making a call.
+Verify that the batch attempts every call, skips a failed call (malformed response or final HTTP 400) and returns the others, returns an empty array when every call fails, and rejects a mismatched prompt or duplicate windows before any call.

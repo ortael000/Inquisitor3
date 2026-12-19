@@ -1,6 +1,6 @@
 # Helpers (Auspex)
 
-Status: Tested · Design validated by the owner (recorded 2026-12-06) · Workbook ID: AUS-04 · Folder: `backend/Auspex/Helpers/`
+Status: Tested · Scope: research, prompt, transport, and news helpers; daily news prompt Built (built and tested with mocks, not yet run with the real DeepSeek API) · Workbook ID: AUS-04 · Folder: `backend/Auspex/Helpers/`
 Module: [Auspex](Auspex.md)
 
 ## Purpose and scope
@@ -22,7 +22,7 @@ Internal functions used by Auspex components to run DeepSeek web-search research
 
 It returns `Promise<DeepSeekResearchOutcome>`. A success contains the validator's fields and the helper's `companyId`, `sector`, `analysisType`, `promptId`, `provider`, `model`, `runAt`, and `windowDays`. The output preserves the analysis type literal and the inferred validator fields. A failure contains a `RunFailure` with the company ID and reason.
 
-The helper sends the prompt through `askDeepSeek`, which holds the single extra attempt. The helper loads and validates the prompt, reads the API key, and captures the UTC run time as the upper bound of the search window. It builds and sends the prompt, reads the JSON answer after checking that the provider completed a search, and passes the answer to the validator. It returns an error's message on failure, or a fallback naming the analysis type if the thrown value is not an error.
+The helper sends the prompt through `askDeepSeek`, which holds the only retry loop. The helper loads and validates the prompt, reads the API key, and captures the UTC run time as the upper bound of the search window. It builds and sends the prompt, reads the JSON answer after checking that the provider completed a search, and passes the answer to the validator. It returns an error's message on failure, or a fallback naming the analysis type if the thrown value is not an error.
 
 ## Load the prompt body
 
@@ -56,9 +56,9 @@ The return value is the assembled prompt as a `string`.
 
 ## Send to DeepSeek
 
-[`postToDeepSeek`](../../../backend/Auspex/Helpers/postToDeepSeek.ts) takes the required arguments `apiKey: string` and `prompt: string` and returns DeepSeek's raw response body as a `Promise<string>`. It exports the `deepSeekModel` constant so callers can record the model used.
+[`postToDeepSeek`](../../../backend/Auspex/Helpers/postToDeepSeek.ts) takes the required arguments `apiKey: string`, `prompt: string`, `webSearch: boolean` and `timeoutMs: number` and returns DeepSeek's raw response body as a `Promise<string>`. It exports the `deepSeekModel` constant so callers can record the model used.
 
-The request uses the model from `DEEPSEEK_MODEL` (default `deepseek-flash`) with `deepseek_web_search` and text response mode. Each attempt has a timeout from `DEEPSEEK_TIMEOUT_MS` (default 120 seconds). HTTP 429, HTTP 5xx, and network failures are retried up to twice, with waits of 2 and 5 seconds, or the `Retry-After` value (capped at 30 seconds) when present, plus up to 1 second of jitter. Other HTTP failures fail immediately, and a timeout throws `DeepSeekTimeoutError`. `askDeepSeek` makes one extra attempt after a timeout or an invalid model answer (bad JSON, no web search, invalid fields). HTTP errors include the status and up to 200 characters of provider error detail.
+The request uses the model from `DEEPSEEK_MODEL` (default `deepseek-flash`) with `deepseek_web_search` and text response mode. It makes exactly one call and never retries. On failure it throws `DeepSeekRequestError`, whose `retryable` flag is true for a timeout, a network failure, HTTP 429, and HTTP 5xx, and false for other HTTP errors; `retryAfterMs` carries the `Retry-After` header when present. HTTP errors include the status and up to 200 characters of provider error detail.
 
 ## Read the DeepSeek search response
 
@@ -66,38 +66,17 @@ The request uses the model from `DEEPSEEK_MODEL` (default `deepseek-flash`) with
 
 The helper parses the response body and requires its first choice to have finished normally and recorded at least one completed `deepseek_web_search` search action. It reads the nonblank answer text and parses the JSON object between its first opening brace and last closing brace, which allows code fences and surrounding prose. An invalid response body, incomplete choice, missing completed search, blank answer, missing object, or malformed answer JSON throws an error. The helper performs no network or disk access.
 
+## Ask DeepSeek
+
+[`askDeepSeek`](../../../backend/Auspex/Helpers/askDeepSeek.ts) takes `apiKey`, `prompt`, `readAnswer`, and optional `{ webSearch }` (default `true`) and returns the reader's value. With `webSearch: false` the request carries no `tools` field and the answer need not show a completed search (`postToDeepSeek` and `readDeepSeekSearchResponse` take the same option); the daily news call uses it. It sends the prompt and reads the answer. It is the only retry layer: at most 3 calls and 5 minutes in all per call to it. Each call has the timeout from `DEEPSEEK_TIMEOUT_MS` (default 120 seconds), shortened to the time left. A retryable `DeepSeekRequestError` waits 2 then 5 seconds, or the `Retry-After` value (capped at 30 seconds), plus up to 1 second of jitter. An unusable answer is retried at once. Non-retryable errors fail immediately, and the loop stops when the 5-minute limit is reached. The sentiment and news calls both use it.
+
+## Daily news prompt
+
+[`buildDailyNewsPrompt(sectorPart, input)`](../../../backend/Auspex/Helpers/buildDailyNewsPrompt.ts) is pure and returns the prompt text, in this order: the common block in code (role, question, what to keep, source weighting, method; it names the company and the UTC day), the sector part (the body of the [sector prompt file](Prompts.md#daily-news-prompts)), the score scale (-2 to 2) and the JSON answer format (`score`, `rationale`, with the rationale written in English whatever the language of the articles), then the data: `Target company`, the UTC day, and each article as a block (source type, title, source, publication time, URL, then its full text, or its English summary when no full text is stored). A text longer than `MAX_ARTICLE_CHARS` (20,000) is cut and marked `[truncated]`. It throws for a blank sector part or company name, a day that is not a real `YYYY-MM-DD` date, or no articles. [`loadPromptBody`](#load-the-prompt-body) also accepts the analysis type `dailynews` (folder `DailyNewsSentiment/`).
+
 ## News helpers
 
-Status: Tested 2026-12-16. Each helper has a `.test.ts` file next to it.
-
-| Helper | Input and output | Behavior |
-| --- | --- | --- |
-| `askDeepSeek` | `apiKey`, `prompt`, `readAnswer` → the reader's value | Sends the prompt and reads the answer, with one extra attempt after a timeout or an unusable answer. Used by the sentiment and news calls. |
-| `buildNewsPrompt` | body, company name, `dateFrom`, `dateTo`, response format → `string` | Same layout as `buildFinalPrompt`, with inclusive dates. Rejects blank text, impossible dates, and a start after the end. |
-| `readNewsItems` | answer object → `{ items: RawNewsItem[]; rejectedTypeCount }` | Throws when `items` is not a list. Drops and counts invalid items. Removes unknown company IDs and keeps the item. |
-| `readPublishedAt` | value, `now` → `{ publishedAt; publishedPrecision }` or `undefined` | Accepts `YYYY-MM-DD`, or a date and time with `Z` or an offset from -14:00 to +14:00, and converts to UTC. A date alone is placed at 12:00 UTC with precision `day`. Rejects impossible dates, a time without a zone, and more than 24 hours ahead. |
-| `readPublishedMeta` | page document, `now` → `PublishedAt` or `null` | Reads the `article:published_time` meta tag, then `datePublished` in JSON-LD (one object, a list, or `@graph`), with the rules of `readPublishedAt`. Never throws. |
-| `cleanNewsItems` | items, `dateFrom`, `dateTo` → `{ items: CleanNewsItem[]; rejectedDateCount; rejectedUrlCount; duplicateCount }` | Drops items whose UTC day is outside the range and non-`http(s)` URLs, removes `utm_*` parameters and `#fragment`, and merges the companies of duplicates. |
-| `fetchFullText` | `url`, `{ title; summaryEn; language }` → `{ fullText; fetchStatus; fetchError; published?; lowOverlap? }` | Never throws. See below. |
-| `validateFullText` | `text`, `{ title; summaryEn; language }` → `{ text; rejectReason; flagged; overlap }` | Fixed rules, no AI and no network. See below. |
-| `isSafeUrl` | `url` → `Promise<boolean>` | Accepts only `http` and `https` without credentials, whose host resolves to public addresses only. Refuses loopback, private, link-local, CGNAT, multicast, and reserved ranges in IPv4 and IPv6. Rejects (throws) when the name cannot be resolved. |
-| `postToDeepSeekFetch` | `url` → page content as Markdown | Calls `POST https://api.deepseek.com/v1/tools/fetch`. |
-
-`fetchFullText` first requests the page directly (15 seconds, browser User-Agent, HTML only, the page's character set) and extracts the article with Readability. Text under 500 characters counts as a failure. HTTP 401 and 402 give `paywall`, 403 and 429 `blocked`, 404 and 410 `not_found`, anything else `error`. Except for `not_found`, it then tries the DeepSeek fetch, which also needs at least 500 characters and gives `deepseek_fetch`. Each text must then pass `validateFullText`; a rejected direct text sends the page to the DeepSeek fetch and, if that fails too, gives `error` with `fetchError` `invalid text: <reason>`. If both requests fail, the direct status and message are kept. The stored text is cut at 50,000 characters.
-
-[`validateFullText`](../../../backend/Auspex/Helpers/validateFullText.ts) applies three rules, with the thresholds as named constants in the file:
-
-1. Short lines (under 80 characters) that open the text are removed up to the last one that names a banner or menu (cookies, sign in, skip to content, advertisement, and similar).
-2. Under 800 characters, the text is rejected: `banner without content` if rule 1 removed something, otherwise `too short without title` unless the normalised title appears in the text.
-3. When less than 25% of the summary's words of 4 letters or more (common words excluded) appear in the text, it is `flagged` and kept. This rule applies only when the item's `language` is English: the summary is in English, so another language is never flagged.
-
-`lowOverlap` is the share of words found, returned only for a flagged text.
-
-After a direct download, `fetchFullText` also returns the page's own date in `published` when it declares a valid one. The date is also kept when the direct text is rejected. Failed or blocked pages give none.
-
-Before every download `fetchFullText` calls `isSafeUrl`. It follows redirects itself, at most 5, and checks each new address. A refused address is not downloaded and not sent to the DeepSeek fetch: the item is kept with `fetchStatus` `blocked` and `fetchError` `unsafe url`. A host name that cannot be resolved is not a refusal: the error is handled like any failed direct request, and the DeepSeek fetch is still tried.
-
-Limits: a video page or a site with a heavy footer can give menu text along with the article. The name is resolved again by the download, so a server that changes its answer between the two (DNS rebinding) is not covered.
+The helpers used only by news collection (prompt, item reading and cleaning, full-text download and validation, URL safety) are in [News helpers](NewsHelpers.md).
 
 ## Dependencies
 
@@ -112,11 +91,7 @@ Limits: a video page or a site with a heavy footer can give menu text along with
 - Verify that each blank string, each invalid window, and each invalid `runAt` produces an error before a provider request is made.
 - Verify that the response reader accepts plain and fenced JSON objects with arbitrary analysis fields, and rejects invalid response bodies, incomplete choices, missing completed search actions, blank answers, and invalid answer JSON.
 
-The loader and transport were verified offline through the sentiment call. Checks covered both prompts, invalid prompt IDs and headers, DeepSeek request settings, retries, terminal failures, and output validation.
-
-The response reader passed strict TypeScript checking and offline fixtures for plain and fenced JSON with earnings fields, invalid response bodies, incomplete choices, unfinished search actions, blank answers, missing objects, and malformed JSON. The mocked sentiment call preserved its success result and failure reasons, including the neutral rating rule for zero sources.
-
-The research helper passed strict TypeScript checking and offline fixtures for both sentiment sectors, exact UTC windows, prompt mismatches, provider and validation failures, and a mock earnings prompt with its own response instructions and validator.
+Through the sentiment call, verify the loader with valid and invalid prompt IDs and headers, and the transport with its request settings; verify `askDeepSeek` with its retries, terminal failures, and time limit.
 
 ## Open decisions
 
