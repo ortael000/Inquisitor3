@@ -1,10 +1,10 @@
-// Tests the news batch with a fake DeepSeek and fake article pages.
+// Tests the news collection of a company with a fake DeepSeek and fake article pages.
 import assert from "node:assert/strict";
 import dns from "node:dns/promises";
 import { env } from "node:process";
 import { after, mock, test } from "node:test";
 import { COMPANIES } from "../../../Shared/ValueList/Companies.ts";
-import { batchCompanyNewsCollection } from "../batchCompanyNewsCollection.ts";
+import { buildCompanyNewsCollection } from "../buildCompanyNewsCollection.ts";
 
 env.DEEPSEEK_API_KEY = "test-key";
 mock.method(console, "log", () => {});
@@ -17,7 +17,7 @@ const item = {
   sourceType: "press", summaryEn: "Summary.", language: "en", companyIds: [], sector: "nasdaq-it",
 };
 
-test("one failed company does not block the others, and a failed page fetch does not fail a company", async () => {
+test("a failed company is returned as failed, and a failed page fetch does not fail a company", async () => {
   mock.method(globalThis, "fetch", async (input: string, init: RequestInit) => {
     if (input !== "https://api.deepseek.com/chat/completions") return new Response("", { status: 404 });
     if (String(init.body).includes("Target company: Advanced Micro Devices")) return new Response("", { status: 400 });
@@ -32,7 +32,8 @@ test("one failed company does not block the others, and a failed page fetch does
       }],
     });
   });
-  const [nvidia, amd] = await batchCompanyNewsCollection(companies, "2026-12-14", "2026-12-16");
+  const [nvidia, amd] = await Promise.all(
+    companies.map(company => buildCompanyNewsCollection(company, "2026-12-14", "2026-12-16")));
   assert.ok(nvidia.ok);
   assert.deepEqual(nvidia.details, {
     dateFrom: "2026-12-14", dateTo: "2026-12-16", receivedCount: 3, rejectedTypeCount: 1, rejectedDateCount: 1,
@@ -44,12 +45,6 @@ test("one failed company does not block the others, and a failed page fetch does
   assert.equal(amd.ok, false);
   assert.match(amd.errorMessage ?? "", /HTTP 400/);
   assert.deepEqual(amd.items, []);
-});
-
-test("rejects a bad date range before any call", async () => {
-  const fake = mock.method(globalThis, "fetch", async () => new Response(""));
-  await assert.rejects(batchCompanyNewsCollection(companies, "2026-12-16", "2026-12-14"), /after the end/);
-  assert.equal(fake.mock.callCount(), 0);
 });
 
 test("prefers the page date, counts large differences, and checks the window again", async () => {
@@ -81,7 +76,7 @@ test("prefers the page date, counts large differences, and checks the window aga
       }],
     });
   });
-  const [nvidia] = await batchCompanyNewsCollection(companies.slice(0, 1), "2026-12-14", "2026-12-16");
+  const nvidia = await buildCompanyNewsCollection(companies[0], "2026-12-14", "2026-12-16");
   assert.deepEqual(nvidia.items.map(entry => [new URL(entry.url).pathname, entry.publishedAt, entry.publishedPrecision]), [
     ["/near", "2026-12-14T08:00:00.000Z", "minute"],
     ["/far", "2026-12-14T00:00:00.000Z", "minute"],
@@ -94,23 +89,4 @@ test("prefers the page date, counts large differences, and checks the window aga
   assert.equal(nvidia.details.textFlaggedCount, nvidia.items.length);
   assert.deepEqual(nvidia.flaggedTexts.map(flagged => flagged.url).sort(), nvidia.items.map(entry => entry.normalizedUrl).sort());
   assert.equal(nvidia.details.rejectedDateCount, 1);
-});
-
-test("hands each company over as soon as it is done, and a failing handler does not stop the others", async () => {
-  let release = (): void => {};
-  const firstHandled = new Promise<void>(resolve => { release = resolve; });
-  mock.method(console, "error", () => {});
-  mock.method(globalThis, "fetch", async (_input: string, init: RequestInit) => {
-    // The second company answers only after the first has been handed over.
-    if (String(init.body).includes("Target company: Advanced Micro Devices")) await firstHandled;
-    return new Response("", { status: 400 });
-  });
-  const handled: string[] = [];
-  const returned = await batchCompanyNewsCollection(companies, "2026-12-14", "2026-12-16", collection => {
-    handled.push(collection.companyId);
-    release();
-    throw new Error("disk full");
-  });
-  assert.deepEqual(handled, ["nvidia", "amd"]);
-  assert.deepEqual(returned, []);
 });

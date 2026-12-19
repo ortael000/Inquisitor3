@@ -13,15 +13,15 @@ Gathers company analyses by sending prompts to an AI API that searches the web. 
 | Component | Design | Proposed folder | Responsibility | Workbook ID |
 |---|---|---|---|---|
 | Call functions | [CallFunctions.md](CallFunctions.md) | `CallFunctions/` | Define the answer format of each call. The DeepSeek sentiment call returns a result for one company and window, and the news call returns the items for one company and date range. | AUS-01 |
-| Global functions | [GlobalFunctions.md](GlobalFunctions.md) | `GlobalFunctions/` | Run sentiment analysis for a sector and its windows, and news collection for a list of companies, 5 companies at a time by default (`DEEPSEEK_GROUP_SIZE`). | AUS-02 |
+| Global functions | [GlobalFunctions.md](GlobalFunctions.md) | `GlobalFunctions/` | Run one call per item of a company list, 5 at a time by default (`DEEPSEEK_GROUP_SIZE`), and collect the news of one company. | AUS-02 |
 | Prompts | [Prompts.md](Prompts.md) | `Prompts/` | Prompt texts, one Markdown file per industry sector and analysis type. | AUS-03 |
 | Helpers | [Helpers.md](Helpers.md), news part in [NewsHelpers.md](NewsHelpers.md) | `Helpers/` | Run DeepSeek web-search analyses with a supplied answer format and validator, using helpers to prepare prompts, send requests, and read replies. | AUS-04 |
 | EnvVariable | [EnvVariable.md](EnvVariable.md) | `EnvVariable/` | Reads and validates `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, `DEEPSEEK_TIMEOUT_MS`, and `DEEPSEEK_GROUP_SIZE` from the backend process environment. | AUS-05 |
-| Exported Functions | [ExportedFunctions.md](ExportedFunctions.md) | Module root (`index.ts`) | Exposes `batchCompanySentimentBasic(sector)` and `batchCompanyNewsCollection(companies, dateFrom, dateTo, onCollection?)` to The Emperor. | AUS-06 |
+| Exported Functions | [ExportedFunctions.md](ExportedFunctions.md) | Module root (`index.ts`) | Exposes `batchCompanyAnalysis`, `buildCompanyNewsCollection`, and the sentiment calls to The Emperor. | AUS-06 |
 
 ## Public contract
 
-The Emperor imports `batchCompanySentimentBasic` from [Exported Functions](ExportedFunctions.md) and passes the sector. A caller wraps it as `() => batchCompanySentimentBasic(sector)` to satisfy the shared `AnalysisRunner` contract. For news it calls `batchCompanyNewsCollection`, which returns one [`CompanyNewsCollectionResult`](../Shared/GlobalType.md#news-types) per company.
+Auspex does not choose companies. The Emperor imports from [Exported Functions](ExportedFunctions.md) a call (`callCompanySentimentBasic`, `callCompanySentimentNews`, or `buildCompanyNewsCollection`) and runs it for its items with `batchCompanyAnalysis`.
 
 ## Agreed decisions
 
@@ -34,7 +34,7 @@ The Emperor imports `batchCompanySentimentBasic` from [Exported Functions](Expor
 
 ## Dependencies
 
-- Uses: GlobalType (SHR-01) for company and result types and sentiment ratings. Uses Value List (SHR-02) for sectors, company selection in the sentiment batch, and default sentiment windows.
+- Uses: GlobalType (SHR-01) for company and result types and sentiment ratings. Uses Value List (SHR-02) for sectors and companies.
 - External: the DeepSeek API with its web search tool and its Fetch tool. `@mozilla/readability` and `linkedom` extract article text from HTML.
 
 ## Open decisions

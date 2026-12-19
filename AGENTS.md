@@ -53,6 +53,6 @@ Before modifying a file, look for `README.md` in its parent directory. If there 
 
 ## Architecture rule
 
-- **Module independence:** Modules do not depend on one another. Only The Emperor calls other modules. The one exception is Imperial Light, which calls only the MainApp API over HTTP. Every module may import Shared, which is a library rather than a called module. A module receives workflow-specific data as input. For sector sentiment batches, Auspex receives the sector and selects companies from the Shared company list.
+- **Module independence:** Modules do not depend on one another. Only The Emperor calls other modules. The one exception is Imperial Light, which calls only the MainApp API over HTTP. Every module may import Shared, which is a library rather than a called module. A module receives workflow-specific data as input.
 
 [Build instructions](InstructionForAI/Architecture&CodePractices/BuildInstructions.md) hold the TypeScript conventions and type ownership rules used when writing code.

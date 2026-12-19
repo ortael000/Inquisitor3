@@ -34,19 +34,19 @@ saveCompanyNewsCollection(databasePath, [
 const originalReadFile = fsPromises.readFile;
 let runs = 0;
 // The script runs when imported, so each run imports a fresh copy.
-async function run(args: string[]): Promise<number> {
+async function run(args: string[], deepSeekStatus = 200, errors: string[] = []): Promise<number> {
   const argv = process.argv;
   process.argv = [argv[0], "script", ...args];
   mock.method(console, "log", () => {});
-  mock.method(console, "error", () => {});
+  mock.method(console, "error", (message: string) => errors.push(message));
   mock.method(fsPromises, "readFile", async (path: unknown, ...rest: unknown[]) =>
     String(path).endsWith("nasdaq-it.dailynews.md")
       ? "---\nsector: nasdaq-it\nanalysisType: dailynews\n---\nSector prompt body."
       : (originalReadFile as (...args: unknown[]) => Promise<unknown>)(path, ...rest));
   syncBuiltinESMExports();
-  mock.method(globalThis, "fetch", async () => Response.json({
-    choices: [{ finish_reason: "stop", message: { content: '{"score":2,"rationale":"Strong. Clear."}' } }],
-  }));
+  mock.method(globalThis, "fetch", async () => deepSeekStatus !== 200
+    ? new Response("", { status: deepSeekStatus })
+    : Response.json({ choices: [{ finish_reason: "stop", message: { content: '{"score":2,"rationale":"Strong. Clear."}' } }] }));
   try {
     await import(`../runCompanySentimentNews.ts?run=${++runs}`);
     return Number(process.exitCode ?? 0);
@@ -96,5 +96,16 @@ test("today's articles are rated by default, and not with --excludeToday", async
   const stored = ratings().length;
   // Nothing new since: the same pair is not rated again.
   assert.equal(await run([]), 0);
+  assert.equal(ratings().length, stored);
+});
+
+test("a failed company-day is logged, not stored, and gives exit code 1", async () => {
+  saveCompanyNewsCollection(databasePath, [article("late", "2020-01-04T10:00:00.000Z", ["nvidia"])],
+    { runAt: "2020-01-06T00:00:00.000Z", callType: "company-news-collection", companyId: "nvidia", sector: "nasdaq-it", ok: true, errorMessage: null, details: {} });
+  const stored = ratings().length;
+  const errors: string[] = [];
+  assert.equal(await run([], 400, errors), 1);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /^nvidia, 2020-01-04 failed: /);
   assert.equal(ratings().length, stored);
 });

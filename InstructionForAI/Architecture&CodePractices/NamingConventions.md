@@ -26,7 +26,8 @@ The vocabulary is open: the owner extends it (see Rules).
 | Block | Word | Meaning |
 | --- | --- | --- |
 | Verb | `call` | one DeepSeek request |
-| Verb | `batch` | many requests for one sector |
+| Verb | `batch` | many requests for a list of companies |
+| Verb | `select` | pick from a fixed list |
 | Verb | `run` | script entry point only |
 | Verb | `fetch` | non-AI external data |
 | Verb | `build` | make prompt or object |
@@ -34,8 +35,10 @@ The vocabulary is open: the owner extends it (see Rules).
 | Verb | `save` / `find` | database write / read |
 | Verb | `refresh` | rebuild derived data |
 | Scope | `Company` | one company. Omit when the item belongs to several (`news_item`). |
-| Scope | `Sector`, `Market` | reserved for later |
-| Subject | `Sentiment`, `NewsCollection`, `NewsItem`, `MarketCandle`, `MarketSentimentData` | main thing |
+| Scope | `Sector` | one sector |
+| Scope | `Market` | reserved for later |
+| Link | `From` | where a list comes from, before its Scope (`selectCompanyFromSector`) |
+| Subject | `Sentiment`, `NewsCollection`, `NewsItem`, `MarketCandle`, `MarketSentimentData`, `Analysis` (any DeepSeek analysis run per company: sentiment basic, sentiment news, news collection, future kinds) | main thing |
 | Variant | `Basic`, `News` | kind of sentiment |
 | Window | `1d`, `7d` | time window of an aggregate. After Variant, before Role. New windows use number + unit (`h`, `d`). |
 | Role | `Result`, `Input`, `Filters` | stored output / input / filter |
@@ -47,7 +50,7 @@ The vocabulary is open: the owner extends it (see Rules).
 | Layer | Format | Example |
 | --- | --- | --- |
 | Type, interface | PascalCase | `CompanySentimentBasicResult` |
-| Function, variable | camelCase | `batchCompanySentimentNews` |
+| Function, variable | camelCase | `batchCompanyAnalysis` |
 | File | name of its main export; tests in `tests/` | `CompanySentimentBasicResult.ts` |
 | SQL table | snake_case + `_table` suffix | `company_sentiment_basic_result_table` |
 | SQL column, TS field | camelCase, blocks as above | `sentimentBasic7d`, `sentimentNews1d` |
