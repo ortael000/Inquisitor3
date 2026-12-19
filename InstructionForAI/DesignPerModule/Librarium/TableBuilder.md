@@ -13,11 +13,13 @@ Module: [Librarium](Librarium.md)
 
 ## Logic and behavior
 
+[`buildTable`](../../../backend/Librarium/DatabaseInit/buildTable.ts) writes the SQL of every table from its [column description](../Shared/GlobalType.md#types-of-stored-rows): each column is `NOT NULL` unless marked nullable or the id. The initializer adds the primary key, rules across columns, and indexes. To change a column, edit its description; a change to an existing table also needs a migration step.
+
 The connection waits up to 5 seconds when another connection holds the file. The initializer creates the strict `company_sentiment_basic_result_table` table in a new database. All eleven columns match the required [Shared fields](../Shared/GlobalType.md#analysis-result-types). `windowDays` and `sourceCount` are integers and the remaining columns are text. `promptId`, `model`, and `rationale` must be nonblank. The primary key is `companyId`, `sector`, `analysisType`, `provider`, `runAt`, and `windowDays`. It has an index on `runAt`.
 
 ### Candle table
 
-`market_candle_table` is a `STRICT, WITHOUT ROWID` table in the same database file. Its columns match the [`Candle`](../Shared/GlobalType.md#candle-types) fields. `company_sentiment_basic_result_table` is unchanged.
+`market_candle_table` is a `STRICT, WITHOUT ROWID` table in the same database file. Its columns come from `MARKET_CANDLE_COLUMNS`. `company_sentiment_basic_result_table` is unchanged.
 
 | Column | Rule |
 | --- | --- |

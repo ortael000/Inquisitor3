@@ -13,6 +13,10 @@ The TypeScript declarations in `backend/Shared/types/` are the source of truth f
 | `news/` | The news item contracts: raw provider output, stored record, and news call details. |
 | `workflows/` | Shared batch success and failure contracts, and the generic call log. |
 
+## Types of stored rows
+
+A stored row's columns are described once, in a `..._COLUMNS` constant beside its type: SQL type, whether it accepts null, and rules such as allowed values. The type is derived from it (`TableRow`, in [TableColumnTypes.ts](../../../backend/Shared/types/domain/TableColumnTypes.ts)) and Librarium builds the table from it. This covers `Candle`, `CompanySentimentBasicResult`, `CompanySentimentNewsResult`, `CompanyMarketSentimentDataRow`, `NewsItemStored` (plus `companyIds`), `NewsItemRaw` and `CallLog`. The news item company link has no type; its columns are described in the initializer.
+
 ## Type inventory
 
 ### Analysis result types

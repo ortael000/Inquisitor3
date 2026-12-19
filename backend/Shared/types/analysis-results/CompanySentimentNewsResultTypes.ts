@@ -1,8 +1,9 @@
 // Defines the input and result of the daily news sentiment of one company.
+import { SECTORS } from "../../ValueList/Sectors.ts";
 import type { Company } from "../domain/CompanyTypes.ts";
-import type { Sector } from "../domain/SectorTypes.ts";
+import type { TableColumn, TableRow } from "../domain/TableColumnTypes.ts";
 import type { NewsItemStored } from "../news/NewsTypes.ts";
-import type { Sentiment } from "./CompanySentimentBasicResultTypes.ts";
+import { SENTIMENTS } from "./CompanySentimentBasicResultTypes.ts";
 
 /** The company, the UTC day, and the stored articles of that day to rate. */
 export interface CompanySentimentNewsInput {
@@ -12,22 +13,25 @@ export interface CompanySentimentNewsInput {
   articles: NewsItemStored[];
 }
 
-/** The rating of one company for one UTC day, from its stored news. */
-export interface CompanySentimentNewsResult {
-  companyId: string;
-  sector: Sector;
+/** The columns of a daily news rating, the single source for its type and Librarium's table. */
+export const COMPANY_SENTIMENT_NEWS_RESULT_COLUMNS = {
+  companyId: { type: "TEXT" },
+  sector: { type: "TEXT", values: SECTORS },
   /** UTC day in YYYY-MM-DD format. */
-  day: string;
-  sentiment: Sentiment;
+  day: { type: "TEXT", isDay: true },
+  sentiment: { type: "TEXT", values: SENTIMENTS },
   /** Nonblank explanation of the rating. */
-  rationale: string;
+  rationale: { type: "TEXT", nonBlank: true },
   /** UTC timestamp (Date.toISOString() format) of the most recent collection time among the articles read. */
-  latestCollectedAt: string;
+  latestCollectedAt: { type: "TEXT" },
   /** Positive whole number of articles sent to the model, at most the daily cap. */
-  articleCount: number;
-  provider: string;
+  articleCount: { type: "INTEGER", greaterThan: 0 },
+  provider: { type: "TEXT" },
   /** Nonblank name of the provider model that produced the rating. */
-  model: string;
+  model: { type: "TEXT", nonBlank: true },
   /** UTC timestamp for the run in Date.toISOString() format. Informational: not part of the row's key. */
-  runAt: string;
-}
+  runAt: { type: "TEXT" },
+} as const satisfies Record<string, TableColumn>;
+
+/** The rating of one company for one UTC day, from its stored news. */
+export type CompanySentimentNewsResult = TableRow<typeof COMPANY_SENTIMENT_NEWS_RESULT_COLUMNS>;

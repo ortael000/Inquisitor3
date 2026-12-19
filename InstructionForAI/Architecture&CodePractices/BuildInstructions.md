@@ -22,6 +22,7 @@ Follow the scope rules in [AGENTS.md](../../AGENTS.md) and use the existing cont
 Modules stay independent, as stated in the [architecture rule](../../AGENTS.md#architecture-rule).
 
 - **Project-wide types and data:** Define each type shared across the project once in the Shared module (`backend/Shared/`), together with the data every module shares, such as the company and sector lists. Shared imports nothing from other modules and holds only types, constant data, and small pure helper functions in `Shared/Helpers/`, with no side effects and no Node-only dependency, so every module, including Imperial Light, can import it.
+- **Stored row types:** Derive them from the column description, as in [Types of stored rows](../DesignPerModule/Shared/GlobalType.md#types-of-stored-rows). Do not write such a type by hand.
 - **Module-specific types:** A type used by more than one module lives in Shared. A module's own `types/` folder, directly under its root, holds only types used inside that module. Create it only when the module has such types, and group definitions by purpose as they grow.
 - **Shared type documentation:** Document every shared type in its owning design Markdown. Record its name, owner, purpose, and data shape, including required and optional fields when applicable. Reference that definition from consumers.
 

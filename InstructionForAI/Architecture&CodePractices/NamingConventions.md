@@ -42,6 +42,7 @@ The vocabulary is open: the owner extends it (see Rules).
 | Scope | `Market` | reserved for later |
 | Link | `From` | where a list comes from, before its Scope (`selectCompanyFromSector`) |
 | Subject | `Sentiment`, `NewsCollection`, `NewsItem`, `MarketCandle`, `MarketSentimentData`, `Analysis` (any DeepSeek analysis run per company: sentiment basic, sentiment news, news collection, future kinds) | main thing |
+| Subject | `Table`, `Column` | a stored table and its columns, in code that describes or builds them. Not the `_table` suffix. |
 | Variant | `Basic`, `News` | kind of sentiment |
 | Window | `1d`, `7d` | time window of an aggregate. After Variant, before Role. New windows use number + unit (`h`, `d`). |
 | Role | `Result`, `Input`, `Filters` | stored output / input / filter |
