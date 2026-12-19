@@ -19,9 +19,9 @@ Entry point of Inquisitor. Assembles the application by calling the public funct
 ## Main flows
 
 1. **Research:** The Emperor chooses the companies of the sector, runs `callCompanySentimentBasic` for them with `batchCompanyAnalysis` from Auspex [Exported Functions](../Auspex/ExportedFunctions.md) and passes the results to Librarium.
-2. **Market data:** [`run:market`](Scripts.md#market-data-script) reads the last stored times from Librarium, calls Adeptus Financiorum, and passes the candles back to Librarium one company at a time. `--full` reloads one company's history.
-3. **Global analysis:** [`run:global-analysis`](Scripts.md#company-market-sentiment-data-rows-script) asks Librarium to join the stored candles and sentiment results.
-4. **News:** [`run:news`](Scripts.md#news-collection-script) runs Auspex `buildCompanyNewsCollection` for the chosen companies and saves the items and call log in Librarium.
+2. **Market data:** [`run:market-candle`](Scripts.md#market-data-script) reads the last stored times from Librarium, calls Adeptus Financiorum, and passes the candles back to Librarium one company at a time. `--full` reloads one company's history.
+3. **Global analysis:** [`run:market-sentiment-data`](Scripts.md#company-market-sentiment-data-rows-script) asks Librarium to join the stored candles and sentiment results.
+4. **News:** [`run:news-collection`](Scripts.md#news-collection-script) runs Auspex `buildCompanyNewsCollection` for the chosen companies and saves the items and call log in Librarium.
 5. **Display:** Imperial Light → MainApp → Librarium → data back to Imperial Light.
 
 ## Dependencies

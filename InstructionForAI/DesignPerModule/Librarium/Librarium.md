@@ -31,4 +31,4 @@ The local database stores sentiment results, market candles, company market sent
 
 ## Open decisions
 
-1. Decide where backups are copied off the machine and how long they are kept, with deployment. Backups themselves exist: `backupLibrarium` in Communication and the `npm run backup` command.
+1. Decide where backups are copied off the machine and how long they are kept, with deployment. Backups themselves exist: `backupLibrarium` in Communication and the `npm run backup:librarium` command.

@@ -5,7 +5,7 @@ Module: [Librarium](Librarium.md)
 
 ## Purpose and scope
 
-The Emperor supplies the SQLite path. The default project location is `backend/Librarium/Database/librarium.sqlite`. Git ignores that path and its SQLite sidecar files. The file runs in WAL mode, set by TableBuilder, so reads do not block a write. A nightly dated copy (`librarium-YYYY-MM-DD.sqlite`) is written by `npm run backup` into a `backups/` folder next to the database, or `BACKUP_DIR`. The backup is the recovery copy, so copy that folder off the machine. The scheduling belongs to deployment.
+The Emperor supplies the SQLite path. The default project location is `backend/Librarium/Database/librarium.sqlite`. Git ignores that path and its SQLite sidecar files. The file runs in WAL mode, set by TableBuilder, so reads do not block a write. A nightly dated copy (`librarium-YYYY-MM-DD.sqlite`) is written by `npm run backup:librarium` into a `backups/` folder next to the database, or `BACKUP_DIR`. The backup is the recovery copy, so copy that folder off the machine. The scheduling belongs to deployment.
 
 ## Inputs, outputs, and types
 

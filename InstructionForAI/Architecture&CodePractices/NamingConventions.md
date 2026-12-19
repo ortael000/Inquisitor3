@@ -34,6 +34,9 @@ The vocabulary is open: the owner extends it (see Rules).
 | Verb | `read` | parse a response |
 | Verb | `save` / `find` | database write / read |
 | Verb | `refresh` | rebuild derived data |
+| Verb | `clean` | apply fixed cleaning rules to stored data |
+| Verb | `export` | write stored data to a file for use outside the app |
+| Verb | `backup` | write a dated recovery copy of the database |
 | Scope | `Company` | one company. Omit when the item belongs to several (`news_item`). |
 | Scope | `Sector` | one sector |
 | Scope | `Market` | reserved for later |
@@ -55,7 +58,7 @@ The vocabulary is open: the owner extends it (see Rules).
 | SQL table | snake_case + `_table` suffix | `company_sentiment_basic_result_table` |
 | SQL column, TS field | camelCase, blocks as above | `sentimentBasic7d`, `sentimentNews1d` |
 | Stored value | kebab-case | `'company-sentiment-basic'` |
-| npm script | `verb:subject-variant[:detail]` kebab-case | `run:sentiment-basic:all` |
+| npm script | `verb:subject-variant[:detail]` kebab-case | `run:sentiment-basic` |
 | Prompt folder | PascalCase, no verb | `CompanySentimentBasic/` |
 
 ## Examples

@@ -1,4 +1,4 @@
-// Runs sentiment research for the sector named by --sector and saves the results to Librarium.
+// Runs sentiment research for the sector named by --sector, or for every sector with --all, and saves each sector's results to Librarium.
 import { parseArgs } from "node:util";
 import { batchCompanyAnalysis, callCompanySentimentBasic } from "../../../Auspex/index.ts";
 import { saveCompanySentimentBasicResult } from "../../../Librarium/Communication/CompanySentimentBasicResult.ts";
@@ -42,14 +42,20 @@ async function runSector(
 }
 
 try {
-  const { values } = parseArgs({ options: { sector: { type: "string" } } });
-  const sector = SECTORS.find(value => value === values.sector);
-  if (!sector) throw new Error(`Provide --sector as one of: ${SECTORS.join(", ")}.`);
-  const processedCount = await runAndSaveAnalysis({
-    run: () => runSector(sector),
-    save: saveCompanySentimentBasicResult,
-  });
-  console.log(`${sector} sentiment complete. ${processedCount} results processed.`);
+  const { values } = parseArgs({ options: { sector: { type: "string" }, all: { type: "boolean" } } });
+  // Running every sector is costly, so it has to be asked for explicitly.
+  if (values.all ? values.sector !== undefined : !SECTORS.some(value => value === values.sector)) {
+    throw new Error(`Provide either --all, or --sector as one of: ${SECTORS.join(", ")}.`);
+  }
+  const sectors = values.all ? SECTORS : SECTORS.filter(value => value === values.sector);
+  // One sector after another, so a finished sector stays saved if a later one fails.
+  for (const sector of sectors) {
+    const processedCount = await runAndSaveAnalysis({
+      run: () => runSector(sector),
+      save: saveCompanySentimentBasicResult,
+    });
+    console.log(`${sector} sentiment complete. ${processedCount} results processed.`);
+  }
 } catch (error) {
   console.error("Sector sentiment run failed:", error);
   process.exitCode = 1;

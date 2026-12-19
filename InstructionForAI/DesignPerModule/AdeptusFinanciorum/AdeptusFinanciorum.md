@@ -29,7 +29,7 @@ The module has no types of its own and needs no API key. A `types/` folder is cr
 - **Data:** `1h` and `1d` candles, regular trading hours only, for every company in the Shared list. Both reach back at most 727 days (Yahoo allows about 730 days of hourly history). A recently listed company has a shorter history. For Boost Run and ChronoScale, Yahoo returns daily candles from long before their hourly ones, probably from a predecessor listing: check before using them.
 - **Volume:** Yahoo's intraday volume is incomplete: hourly candles add up to about 27–70% of the daily volume in Europe and about 66% for Apple (the closing auction is missing, the first European candle often shows 0, and off-book trades are probably excluded). Daily volume looks complete for each stock's main exchange. Hourly volume is stored as received and must not be used to compare companies or markets; use daily volume. This is why daily candles are collected too.
 - **Time:** a `1h` candle keeps its real UTC start. A `1d` candle stores a [date label](../Shared/GlobalType.md#candle-types): the trading date in the exchange's own time zone. Trading hours and time zones come from Yahoo's answer, never from fixed UTC hours, because the US and Europe change clocks on different dates and half trading days exist. A later cross-market analysis converts with each exchange's time zone.
-- **Schedule:** a manual script, [`run:market`](../TheEmperor/Scripts.md#market-data-script).
+- **Schedule:** a manual script, [`run:market-candle`](../TheEmperor/Scripts.md#market-data-script).
 - **Failures:** a failed company is reported and never stops the run.
 
 ## Scale

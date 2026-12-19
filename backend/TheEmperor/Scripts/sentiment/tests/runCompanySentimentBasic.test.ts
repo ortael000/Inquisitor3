@@ -7,6 +7,7 @@ import process from "node:process";
 import { DatabaseSync } from "node:sqlite";
 import { after, mock, test } from "node:test";
 import { selectCompanyFromSector } from "../../../../Shared/Helpers/selectCompanyFromSector.ts";
+import { SECTORS } from "../../../../Shared/ValueList/Sectors.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "sentiment-script-test-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -51,4 +52,56 @@ test("stores a result for each company of the sector, and logs a failed one", as
   }
   assert.equal(errors.length, 1);
   assert.ok(errors[0].startsWith(`[semiconductors-hardware] ${companies[0].companyId}, 7-day window failed: `));
+});
+
+// A query makes Node load the script again, so it runs once per test.
+async function runScript(query: string, args: string[]): Promise<{ fetchCount: number; errors: string[]; exitCode: number }> {
+  const errors: string[] = [];
+  const argv = process.argv;
+  process.argv = [argv[0], "script", ...args];
+  mock.method(console, "log", () => {});
+  mock.method(console, "error", (...message: unknown[]) => errors.push(message.map(String).join(" ")));
+  const fetchMock = mock.method(globalThis, "fetch", async () => Response.json({
+    choices: [{
+      finish_reason: "stop",
+      message: {
+        content: '{"sentiment":"neutral","sourceCount":1,"rationale":"Quiet. Steady."}',
+        server_tool_calls: [{ calls: [{ type: "deepseek_web_search", status: "completed", action: { type: "search" } }] }],
+      },
+    }],
+  }));
+  try {
+    const script = `../runCompanySentimentBasic.ts?${query}`;
+    await import(script);
+    return { fetchCount: fetchMock.mock.callCount(), errors, exitCode: Number(process.exitCode ?? 0) };
+  } finally {
+    process.argv = argv;
+    process.exitCode = 0;
+    mock.restoreAll();
+  }
+}
+
+test("runs every sector with --all", async () => {
+  const { fetchCount, errors, exitCode } = await runScript("all", ["--all"]);
+  assert.equal(exitCode, 0);
+  assert.deepEqual(errors, []);
+  assert.equal(fetchCount, SECTORS.flatMap(sector => selectCompanyFromSector(sector)).length);
+  const database = new DatabaseSync(join(folder, "librarium.sqlite"));
+  try {
+    const sectors = database.prepare("SELECT DISTINCT sector FROM company_sentiment_basic_result_table").all()
+      .map(row => row.sector);
+    assert.deepEqual(sectors.sort(), [...SECTORS].sort());
+  } finally {
+    database.close();
+  }
+});
+
+test("rejects a missing, unknown or doubled choice before any call", async () => {
+  const choices = [[], ["--sector", "banking"], ["--all", "--sector", "nasdaq-ai"]];
+  for (const [index, args] of choices.entries()) {
+    const { fetchCount, errors, exitCode } = await runScript(`rejected-${index}`, args);
+    assert.equal(exitCode, 1);
+    assert.equal(fetchCount, 0);
+    assert.ok(errors[0].includes(SECTORS.join(", ")));
+  }
 });

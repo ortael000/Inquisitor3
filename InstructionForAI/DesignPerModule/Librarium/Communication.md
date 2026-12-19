@@ -13,7 +13,7 @@ Each table has one file in `Communication/` for its reads and writes. [`CompanyS
 
 - `saveCompanySentimentBasicResult(databasePath: string, results: readonly CompanySentimentBasicResult[]): void` takes a batch of complete assessments. An empty batch returns immediately.
 - `findCompanySentimentBasicResult(databasePath: string, filters: CompanySentimentBasicResultFilters): CompanySentimentBasicResult[]` accepts optional start (`from`), end (`to`), `latest`, and `limit` filters, and the other optional filters defined in [Shared](../Shared/GlobalType.md#analysis-result-types).
-- `backupLibrarium(databasePath: string, backupDir: string, now?: Date): string` writes a consistent copy named `librarium-YYYY-MM-DD.sqlite` (UTC date) with `VACUUM INTO` and returns its path. It throws if that day's file already exists. `npm run backup` calls it for the default database.
+- `backupLibrarium(databasePath: string, backupDir: string, now?: Date): string` writes a consistent copy named `librarium-YYYY-MM-DD.sqlite` (UTC date) with `VACUUM INTO` and returns its path. It throws if that day's file already exists. `npm run backup:librarium` calls it for the default database.
 
 ## Logic and behavior
 
