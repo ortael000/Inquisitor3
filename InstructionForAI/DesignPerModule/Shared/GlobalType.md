@@ -173,7 +173,8 @@ Defined in [CompanySentimentNewsResultTypes.ts](../../../backend/Shared/types/an
 | `day` | `string` | UTC day, `YYYY-MM-DD`. |
 | `sentiment` | `Sentiment` | Rating of the day. |
 | `rationale` | `string` | Nonblank explanation of the rating. |
-| `latestCollectedAt` | `string` | UTC timestamp (`YYYY-MM-DDTHH:mm:ss.sssZ`) of the most recent `collectedAt` among the articles read, from [`latestTimestamp`](Helpers.md). Never later than `runAt`. |
+| `latestCollectedAt` | `string` | UTC timestamp (`YYYY-MM-DDTHH:mm:ss.sssZ`) of the most recent `collectedAt` among the articles read, from [`latestTimestamp`](Helpers.md). Never later than `runAt`. Part of the key. |
+| `latestPublishedAt` | `string` | UTC timestamp of the latest publication time among the articles read, from [`latestTimestamp`](Helpers.md). An article with only a date (`publishedPrecision` `day`) counts as published at the end of its day (`YYYY-MM-DDT23:59:59.999Z`). Never later than `runAt`. It places the rating on the candles; it is not part of the key (schema version 15). |
 | `articleCount` | `number` | Positive whole number of articles sent to the model, at most the daily cap. |
 | `provider` | `string` | Provider identifier. |
 | `model` | `string` | Nonblank model name. |

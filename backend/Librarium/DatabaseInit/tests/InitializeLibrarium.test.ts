@@ -1,4 +1,4 @@
-// Tests the version 14 tables, their column rules, refused versions, and the migration step runner.
+// Tests the current tables, their column rules, refused versions, the migration step runner, and the version 15 migration.
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -42,14 +42,14 @@ function insert(path: string, table: string, row: Record<string, string | number
     .run(...Object.values(row)));
 }
 
-test("a new file is version 14 and initializing again keeps its rows", () => {
+test("a new file is version 15 and initializing again keeps its rows", () => {
   const path = join(folder, "fresh.sqlite");
   initializeLibrarium(path);
   insert(path, "news_item_table", news);
   insert(path, "news_item_company_table", { newsId: 1, companyId: "nvidia" });
   insert(path, "call_log_table", call);
   initializeLibrarium(path);
-  assert.equal(version(path), 14);
+  assert.equal(version(path), 15);
   for (const table of ["news_item_table", "news_item_company_table", "call_log_table"]) assert.equal(count(path, table), 1);
 });
 
@@ -89,8 +89,8 @@ test("each column rule rejects a bad row", () => {
 
 const daily: Record<string, string | number | null> = {
   companyId: "nvidia", sector: "nasdaq-ai", day: "2026-12-15", sentiment: "optimistic", rationale: "Strong news.",
-  latestCollectedAt: "2026-12-16T09:00:00.000Z", articleCount: 3, provider: "deepseek", model: "m",
-  runAt: "2026-12-16T10:00:00.000Z",
+  latestCollectedAt: "2026-12-16T09:00:00.000Z", latestPublishedAt: "2026-12-15T23:59:59.999Z", articleCount: 3,
+  provider: "deepseek", model: "m", runAt: "2026-12-16T10:00:00.000Z",
 };
 
 test("the daily news sentiment rules reject a bad row", () => {
@@ -100,6 +100,7 @@ test("the daily news sentiment rules reject a bad row", () => {
   const bad: typeof daily[] = [
     { day: "2026-12-1" }, { day: "15-12-2026" }, { rationale: " " }, { articleCount: 0 }, { sentiment: "happy" },
     { sector: "banking" }, { model: " " }, { latestCollectedAt: "2026-12-16T10:00:00.001Z" }, { latestCollectedAt: null },
+    { latestPublishedAt: "2026-12-16T10:00:00.001Z" }, { latestPublishedAt: null },
   ];
   for (const change of bad) {
     assert.throws(() => insert(path, "company_sentiment_news_result_table", { ...daily, companyId: "other", ...change }),
@@ -119,7 +120,7 @@ function assertRefused(path: string, fileVersion: number): void {
 }
 
 test("an older or newer version is refused and the file is left unchanged", () => {
-  for (const other of [2, 13, 15]) {
+  for (const other of [2, 13, 16]) {
     const path = join(folder, `refused-${other}.sqlite`);
     run(path, db => db.exec(`CREATE TABLE kept (id INTEGER); PRAGMA user_version = ${other}`));
     assertRefused(path, other);
@@ -135,7 +136,7 @@ test("a version 0 file that already has tables is refused", () => {
 test("a migration step moves a version 14 file to 15 once, and a new file too", () => {
   const steps = ["CREATE TABLE step_table (id INTEGER)"];
   const old = join(folder, "step-old.sqlite");
-  initializeLibrarium(old);
+  initializeLibrarium(old, []);
   for (const path of [old, join(folder, "step-new.sqlite")]) {
     initializeLibrarium(path, steps);
     initializeLibrarium(path, steps);
@@ -146,8 +147,59 @@ test("a migration step moves a version 14 file to 15 once, and a new file too", 
 
 test("a failing migration step leaves the file at its version", () => {
   const path = join(folder, "step-failed.sqlite");
-  initializeLibrarium(path);
+  initializeLibrarium(path, []);
   assert.throws(() => initializeLibrarium(path, ["CREATE TABLE step_table (id INTEGER)", "not sql"]));
   assert.equal(version(path), 14);
   assert.ok(!tableNames(path).includes("step_table"));
+});
+
+test("the version 15 migration adds latestPublishedAt to a version 14 file and fills it from the articles", () => {
+  const path = join(folder, "migrate-15.sqlite");
+  initializeLibrarium(path, []);
+  assert.equal(version(path), 14);
+  const article = (id: number, publishedAt: string, publishedPrecision: string, collectedAt: string, companyId = "nvidia"): void => {
+    insert(path, "news_item_table", { ...news, id, normalizedUrl: `u${id}`, publishedAt, publishedPrecision, collectedAt });
+    insert(path, "news_item_company_table", { newsId: id, companyId });
+  };
+  const v14 = (day: string, latestCollectedAt: string, runAt: string, companyId = "nvidia"): Record<string, string | number> => ({
+    companyId, sector: "nasdaq-ai", day, sentiment: "optimistic", rationale: "R", latestCollectedAt, articleCount: 1,
+    provider: "deepseek", model: "m", runAt,
+  });
+  // 15 December: a minute article, a date-only article (end of day), an article collected after the rating, one of another company.
+  article(1, "2026-12-15T09:30:00.000Z", "minute", "2026-12-16T09:00:00.000Z");
+  article(2, "2026-12-15T12:00:00.000Z", "day", "2026-12-16T09:00:00.000Z");
+  article(3, "2026-12-15T20:00:00.000Z", "minute", "2026-12-18T09:00:00.000Z");
+  article(4, "2026-12-15T22:00:00.000Z", "minute", "2026-12-16T09:00:00.000Z", "amd");
+  // 14 December: a minute article only.
+  article(5, "2026-12-14T08:00:00.000Z", "minute", "2026-12-14T09:00:00.000Z");
+  // 17 December: a date-only article whose end of day is after the run.
+  article(6, "2026-12-17T12:00:00.000Z", "day", "2026-12-17T09:00:00.000Z");
+  const table = "company_sentiment_news_result_table";
+  insert(path, table, v14("2026-12-15", "2026-12-16T09:00:00.000Z", "2026-12-16T10:00:00.000Z"));
+  insert(path, table, v14("2026-12-15", "2026-12-18T09:00:00.000Z", "2026-12-18T10:00:00.000Z"));
+  insert(path, table, v14("2026-12-14", "2026-12-14T09:00:00.000Z", "2026-12-14T10:00:00.000Z"));
+  insert(path, table, v14("2026-12-17", "2026-12-17T09:00:00.000Z", "2026-12-17T10:00:00.000Z"));
+  // No matching article: the end of its day, capped at the run.
+  insert(path, table, v14("2026-12-10", "2026-12-10T09:00:00.000Z", "2026-12-10T10:00:00.000Z", "apple"));
+  insert(path, table, v14("2026-12-09", "2026-12-09T09:00:00.000Z", "2026-12-10T10:00:00.000Z", "apple"));
+
+  initializeLibrarium(path);
+  initializeLibrarium(path);
+  assert.equal(version(path), 15);
+  assert.deepEqual(
+    run(path, db => db.prepare(`SELECT companyId, day, latestCollectedAt, latestPublishedAt FROM ${table} ORDER BY companyId, day, latestCollectedAt`)
+      .all().map(row => ({ ...row }))),
+    [
+      { companyId: "apple", day: "2026-12-09", latestCollectedAt: "2026-12-09T09:00:00.000Z", latestPublishedAt: "2026-12-09T23:59:59.999Z" },
+      { companyId: "apple", day: "2026-12-10", latestCollectedAt: "2026-12-10T09:00:00.000Z", latestPublishedAt: "2026-12-10T10:00:00.000Z" },
+      { companyId: "nvidia", day: "2026-12-14", latestCollectedAt: "2026-12-14T09:00:00.000Z", latestPublishedAt: "2026-12-14T08:00:00.000Z" },
+      { companyId: "nvidia", day: "2026-12-15", latestCollectedAt: "2026-12-16T09:00:00.000Z", latestPublishedAt: "2026-12-15T23:59:59.999Z" },
+      { companyId: "nvidia", day: "2026-12-15", latestCollectedAt: "2026-12-18T09:00:00.000Z", latestPublishedAt: "2026-12-15T23:59:59.999Z" },
+      { companyId: "nvidia", day: "2026-12-17", latestCollectedAt: "2026-12-17T09:00:00.000Z", latestPublishedAt: "2026-12-17T10:00:00.000Z" },
+    ],
+  );
+  // The rebuilt table keeps its rules.
+  assert.throws(() => insert(path, table, { ...v14("2026-12-20", "2026-12-20T09:00:00.000Z", "2026-12-20T10:00:00.000Z"),
+    latestPublishedAt: "2026-12-21T00:00:00.000Z" }));
+  assert.ok(!tableNames(path).includes("company_sentiment_news_result_table_old"));
 });

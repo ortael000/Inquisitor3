@@ -100,7 +100,7 @@ export function findCompanySentimentNewsResults(
   try {
     database.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
     return database.prepare(`
-      SELECT companyId, sector, day, sentiment, rationale, latestCollectedAt, articleCount, provider, model, runAt
+      SELECT companyId, sector, day, sentiment, rationale, latestCollectedAt, latestPublishedAt, articleCount, provider, model, runAt
       FROM company_sentiment_news_result_table WHERE ${clauses.join(" AND ")}
       ORDER BY runAt DESC, day DESC, latestCollectedAt DESC, articleCount DESC
       ${limit === undefined ? "" : "LIMIT ?"}
@@ -117,9 +117,10 @@ export function saveCompanySentimentNewsResult(databasePath: string, results: re
   for (const result of results) {
     if (!dayPattern.test(result.day) || !isUtcTimestamp(result.runAt) ||
         !isUtcTimestamp(result.latestCollectedAt) || result.latestCollectedAt > result.runAt ||
+        !isUtcTimestamp(result.latestPublishedAt) || result.latestPublishedAt > result.runAt ||
         !isPositiveWholeNumber(result.articleCount) || !result.rationale.trim() || !result.model.trim()) {
       throw new RangeError(
-        "Expected a YYYY-MM-DD day, UTC collection and run times with the collection no later than the run, a positive article count, and a nonblank rationale and model.",
+        "Expected a YYYY-MM-DD day, UTC collection, publication and run times with the collection and publication no later than the run, a positive article count, and a nonblank rationale and model.",
       );
     }
   }
@@ -130,12 +131,12 @@ export function saveCompanySentimentNewsResult(databasePath: string, results: re
     database.exec("BEGIN IMMEDIATE");
     const insert = database.prepare(`
       INSERT INTO company_sentiment_news_result_table
-        (companyId, sector, day, sentiment, rationale, latestCollectedAt, articleCount, provider, model, runAt)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (companyId, sector, day, sentiment, rationale, latestCollectedAt, latestPublishedAt, articleCount, provider, model, runAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     for (const r of results) {
       try {
-        insert.run(r.companyId, r.sector, r.day, r.sentiment, r.rationale, r.latestCollectedAt, r.articleCount,
+        insert.run(r.companyId, r.sector, r.day, r.sentiment, r.rationale, r.latestCollectedAt, r.latestPublishedAt, r.articleCount,
           r.provider, r.model, r.runAt);
       } catch (error) {
         if (error instanceof Error && /UNIQUE|PRIMARY KEY/.test(error.message)) {

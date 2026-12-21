@@ -70,9 +70,25 @@ test("sends the articles without web search and returns the rating", async () =>
   assert.deepEqual(
     { ...outcome.result, runAt: undefined, model: undefined },
     { companyId: "nvidia", sector: "nasdaq-it", day: "2026-12-15", sentiment: "optimistic",
-      rationale: "Positive. Clear.", latestCollectedAt: "2026-12-16T12:30:00.000Z", articleCount: 2, provider: "deepseek", model: undefined, runAt: undefined },
+      rationale: "Positive. Clear.", latestCollectedAt: "2026-12-16T12:30:00.000Z", latestPublishedAt: "2026-12-15T10:00:00.000Z", articleCount: 2, provider: "deepseek", model: undefined, runAt: undefined },
   );
   assert.ok(outcome.result.model.trim() && !Number.isNaN(Date.parse(outcome.result.runAt)));
+});
+
+test("places a date-only article at the end of its day, and never later than the run", async () => {
+  fakePromptFile();
+  mock.method(globalThis, "fetch", async () => reply('{"score":1,"rationale":"Positive. Clear."}'));
+  const [first, second] = input.articles;
+  const dateOnly = { ...first, publishedAt: "2026-12-15T12:00:00.000Z", publishedPrecision: "day" as const };
+  const past = await callCompanySentimentNews({ ...input, articles: [dateOnly, { ...second, publishedAt: "2026-12-15T10:00:00.000Z" }] });
+  assert.ok(past.ok);
+  assert.equal(past.result.latestPublishedAt, "2026-12-15T23:59:59.999Z");
+
+  // A date-only article of today ends after the run, so the run time caps it.
+  const today = new Date().toISOString().slice(0, 10);
+  const capped = await callCompanySentimentNews({ ...input, day: today, articles: [{ ...dateOnly, publishedAt: `${today}T12:00:00.000Z` }] });
+  assert.ok(capped.ok);
+  assert.equal(capped.result.latestPublishedAt, capped.result.runAt);
 });
 
 test("returns a failure for a bad score, and for a missing sector prompt", async () => {

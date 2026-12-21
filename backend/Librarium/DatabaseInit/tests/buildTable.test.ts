@@ -64,7 +64,8 @@ const tables = {
   }],
   company_sentiment_news_result_table: [COMPANY_SENTIMENT_NEWS_RESULT_COLUMNS, {
     companyId: "nvidia", sector: "nasdaq-ai", day: "2026-12-15", sentiment: "optimistic", rationale: "R",
-    latestCollectedAt: "2026-12-16T09:00:00.000Z", articleCount: 1, provider: "d", model: "m", runAt: "2026-12-16T10:00:00.000Z",
+    latestCollectedAt: "2026-12-16T09:00:00.000Z", latestPublishedAt: "2026-12-15T23:59:59.999Z", articleCount: 1,
+    provider: "d", model: "m", runAt: "2026-12-16T10:00:00.000Z",
   }],
 } as const;
 

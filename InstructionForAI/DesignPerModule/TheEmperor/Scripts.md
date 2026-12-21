@@ -112,7 +112,7 @@ npm script `run:sentiment-news`. [`runCompanySentimentNews.ts`](../../../backend
 - It works in chunks of `SAVE_CHUNK_SIZE` (50): Auspex rates a chunk ([batch](../Auspex/GlobalFunctions.md#run-a-company-batch)), then Librarium saves it, before the next chunk starts, so an interrupted run keeps the finished chunks. A rerun rates again only what is still pending: a day whose articles are unchanged since its last rating is skipped.
 - It logs the pending and selected counts and the saved and failed counts. Exit code 1 if any company-day failed or the option is wrong.
 
-Run it with `npm run run:sentiment-news -- --maxCompanyDays 10`. Tests: [`runCompanySentimentNews.test.ts`](../../../backend/TheEmperor/Scripts/sentiment/tests/runCompanySentimentNews.test.ts), with a fake DeepSeek and a temporary database.
+Each rating is placed on the candles by the publication time of its articles (`latestPublishedAt`), so after rating historical days rebuild the candle rows with the `--full` rows run (see the market sentiment data script). Run it with `npm run run:sentiment-news -- --maxCompanyDays 10`. Tests: [`runCompanySentimentNews.test.ts`](../../../backend/TheEmperor/Scripts/sentiment/tests/runCompanySentimentNews.test.ts), with a fake DeepSeek and a temporary database.
 
 ## Excel export script
 

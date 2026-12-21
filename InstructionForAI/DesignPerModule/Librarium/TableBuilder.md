@@ -1,6 +1,6 @@
 # TableBuilder (Librarium)
 
-Status: Tested · Scope: sentiment results, market candles, company market sentiment data table, news tables, and call log (schema version 14). The `company_sentiment_news_result_table` table (schema version 11) is Built: the Auspex call, batch, Librarium functions, and Emperor script that fill it are built and tested with mocks but not yet run for real · Workbook ID: LIB-02 · Folder: `backend/Librarium/DatabaseInit/`
+Status: Tested · Scope: sentiment results, market candles, company market sentiment data table, news tables, and call log (schema version 15). The `company_sentiment_news_result_table` table (schema version 11) is Built: the Auspex call, batch, Librarium functions, and Emperor script that fill it are built and tested with mocks but not yet run for real · Workbook ID: LIB-02 · Folder: `backend/Librarium/DatabaseInit/`
 Module: [Librarium](Librarium.md)
 
 ## Purpose and scope
@@ -102,6 +102,7 @@ Three tables in the same file. Columns match [`NewsItemStored`](../Shared/Global
 | `sentiment` | `TEXT NOT NULL`, one of the `SENTIMENTS` values |
 | `rationale` | `TEXT NOT NULL`, nonblank |
 | `latestCollectedAt` | `TEXT NOT NULL`, UTC timestamp, not later than `runAt` |
+| `latestPublishedAt` | `TEXT NOT NULL`, UTC timestamp, not later than `runAt`. Added in version 15. Not part of the key |
 | `articleCount` | `INTEGER NOT NULL`, greater than 0 |
 | `provider` | `TEXT NOT NULL` |
 | `model` | `TEXT NOT NULL`, nonblank |
@@ -111,15 +112,15 @@ The primary key is `companyId`, `day`, `latestCollectedAt`, `articleCount`. [Com
 
 ### Schema version
 
-SQLite's `user_version` records the schema version, currently 14.
+SQLite's `user_version` records the schema version, currently 15.
 
 | File | What the initializer does |
 | --- | --- |
-| New (version 0, no tables) | Creates the seven tables and two indexes, runs every migration step, and sets the current version. |
+| New (version 0, no tables) | Creates the seven tables and two indexes at version 14, runs every migration step, and sets the current version. |
 | Version 14 to current | Runs the steps from that version on. A current file keeps its data unchanged. |
 | Any other, including version 0 with tables | Throws `Unsupported Librarium schema version: N` and leaves the file untouched. |
 
-The migration step list is empty: its first entry will upgrade version 14 to 15. All steps run in one transaction. The function's optional second argument replaces the list, for tests.
+The migration step list has one entry, which upgrades version 14 to 15: it renames `company_sentiment_news_result_table`, creates it again with `latestPublishedAt` (the rebuild keeps the `NOT NULL` rule), copies every rating, and drops the old table. Each old rating gets `latestPublishedAt = min(runAt, latest article time)`: the articles are those of its company linked in `news_item_company_table` whose `publishedAt` falls on its `day` and whose `collectedAt` is not later than its `latestCollectedAt`, with a date-only article at the end of its day. A rating with no such article gets the end of its day, capped at `runAt`. All steps run in one transaction. The function's optional second argument replaces the list, for tests.
 
 To restore a backup older than version 14, take the initializer from Git history (commit `d05a376` accepts versions 2 to 14), run it once on a copy of the backup, then use that copy with the current code.
 
@@ -135,6 +136,7 @@ Tests: [`InitializeLibrarium.test.ts`](../../../backend/Librarium/DatabaseInit/t
 - A fresh file creates every table and index.
 - An older or newer version, and a version 0 file with tables, are refused and left unchanged.
 - A migration step moves a version 14 file to 15 once; a failing step leaves the version unchanged.
+- The version 15 migration keeps every rating, fills `latestPublishedAt` as described (minute article, date-only article, article collected after the rating, article of another company, no article, cap at `runAt`), and leaves no old table.
 - `company_sentiment_news_result_table` rules reject a bad day, a blank rationale, a zero `articleCount`, a `latestCollectedAt` later than `runAt`, and a duplicate key; the same day with another latest collection time or count is accepted.
 - A second initialization keeps the data.
 - Each column rule rejects a bad row, including another `publishedPrecision`.
