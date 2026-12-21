@@ -30,14 +30,19 @@ interface ScoredRun {
   score: SentimentScore;
 }
 
-// Oldest first. Runs saved at the same time are ordered by the day rated, so the latest day wins.
-function toSortedRuns(results: readonly { runAt: string; sentiment: Sentiment; day?: string }[]): ScoredRun[] {
+// Oldest first by the time that places each rating. Ratings at the same time are ordered by the day rated, so the latest day
+// wins, then by run time, so the later run wins.
+function toSortedRuns<Result extends { runAt: string; sentiment: Sentiment; day?: string }>(
+  results: readonly Result[],
+  timeOf: (result: Result) => string,
+): ScoredRun[] {
   return [...results]
-    .sort((a, b) => Date.parse(a.runAt) - Date.parse(b.runAt) || (a.day ?? "").localeCompare(b.day ?? ""))
-    .map(({ runAt, sentiment }) => ({ runAtMs: Date.parse(runAt), score: SENTIMENT_SCORES[sentiment] }));
+    .sort((a, b) => Date.parse(timeOf(a)) - Date.parse(timeOf(b)) || (a.day ?? "").localeCompare(b.day ?? "") ||
+      Date.parse(a.runAt) - Date.parse(b.runAt))
+    .map(result => ({ runAtMs: Date.parse(timeOf(result)), score: SENTIMENT_SCORES[result.sentiment] }));
 }
 
-/** The score of the latest run made at or before the candle's end, or null when there is none. It never expires. */
+/** The score of the latest run placed at or before the candle's end, or null when there is none. It never expires. */
 function scoreForCandle(runs: readonly ScoredRun[], endMs: number): SentimentScore | null {
   // Binary search for the first run after the candle's end.
   let low = 0;
@@ -128,8 +133,9 @@ export function buildCompanyMarketSentimentDataRows(
     }
     volumeDailys.set(daily.startAt, daily.volume);
   }
-  const runsBasic7d = toSortedRuns(sentimentsBasic7d);
-  const runsNews1d = toSortedRuns(sentimentsNews1d);
+  // A basic rating is placed at its run time. A news rating is placed at the publication time of its latest article.
+  const runsBasic7d = toSortedRuns(sentimentsBasic7d, result => result.runAt);
+  const runsNews1d = toSortedRuns(sentimentsNews1d, result => result.latestPublishedAt);
 
   return [...candles]
     .sort((a, b) => (a.startAt < b.startAt ? -1 : a.startAt > b.startAt ? 1 : 0))

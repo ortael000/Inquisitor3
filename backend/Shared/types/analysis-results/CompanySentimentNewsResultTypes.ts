@@ -24,6 +24,11 @@ export const COMPANY_SENTIMENT_NEWS_RESULT_COLUMNS = {
   rationale: { type: "TEXT", nonBlank: true },
   /** UTC timestamp (Date.toISOString() format) of the most recent collection time among the articles read. */
   latestCollectedAt: { type: "TEXT" },
+  /**
+   * UTC timestamp of the latest publication time among the articles read, never later than `runAt`. An article with only a date
+   * counts as published at the end of its day. It places the rating on the candles.
+   */
+  latestPublishedAt: { type: "TEXT" },
   /** Positive whole number of articles sent to the model, at most the daily cap. */
   articleCount: { type: "INTEGER", greaterThan: 0 },
   provider: { type: "TEXT" },

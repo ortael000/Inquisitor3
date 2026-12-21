@@ -131,10 +131,11 @@ test("full rebuilds history that the tail would not reach, such as a backfilled 
   assert.equal(rows(path)[0]?.sentimentBasic7d, 2);
 });
 
-function addNews(path: string, runAt: string, sentiment: Sentiment, day: string): void {
+function addNews(path: string, runAt: string, sentiment: Sentiment, day: string, publishedAt?: string): void {
   saveCompanySentimentNewsResult(path, [{
     companyId: "nvidia", sector: "nasdaq-it", day, sentiment, rationale: "Text.", latestCollectedAt: runAt,
     articleCount: 1, provider: "deepseek", model: "deepseek-flash", runAt,
+    latestPublishedAt: publishedAt ?? runAt,
   }]);
 }
 
@@ -150,6 +151,23 @@ test("a partial refresh keeps the ratings made before the recomputed range, for 
   assert.deepEqual(rows(path), before);
   assert.deepEqual([before.at(-1)?.sentimentBasic7d, before.at(-1)?.sentimentNews1d], [1, -2]);
   assert.deepEqual([before[0]?.sentimentBasic7d, before[0]?.sentimentNews1d], [null, 0]);
+});
+
+test("a day rated later still lands on its own day, and every rating is read whatever the run order", () => {
+  const path = setup("historical.sqlite");
+  // Rated on the 20th, but its latest article is from the 3rd. A rating run on the 5th covers an article of the 5th.
+  addNews(path, "2026-12-20T10:00:00.000Z", "very-optimistic", "2026-12-03", "2026-12-03T10:00:00.000Z");
+  addNews(path, "2026-12-05T20:00:00.000Z", "pessimistic", "2026-12-05", "2026-12-05T12:00:00.000Z");
+  refreshCompanyMarketSentimentDataRows(path, { ...options, full: true });
+  const score = (startAt: string): unknown => rows(path).find(row => row.startAt === startAt)?.sentimentNews1d;
+  assert.equal(score("2026-12-02T15:30:00.000Z"), null);
+  assert.equal(score("2026-12-04T14:30:00.000Z"), 2);
+  assert.equal(score("2026-12-05T14:30:00.000Z"), -1);
+  assert.equal(score("2026-12-12T15:30:00.000Z"), -1);
+  // A partial refresh gives the same rows, though the 5th was run before the 20th.
+  const before = rows(path);
+  refreshCompanyMarketSentimentDataRows(path, options);
+  assert.deepEqual(rows(path), before);
 });
 
 test("handles a company without candles and an empty database", () => {

@@ -65,9 +65,10 @@ test("keeps candles before the first run with null, and a run at the exact end a
   assert.deepEqual(rows.map(row => row.sentimentBasic7d), [null, -2, -2]);
 });
 
-function news(runAt: string, sentiment: Sentiment, day = "2026-12-17"): CompanySentimentNewsResult {
+// A rating of `day` made at `runAt`, whose latest article was published at `latestPublishedAt` (the run time by default).
+function news(runAt: string, sentiment: Sentiment, day = "2026-12-17", latestPublishedAt = runAt): CompanySentimentNewsResult {
   return {
-    companyId: "nvidia", sector: "nasdaq-it", day, sentiment, rationale: "Text.", latestCollectedAt: runAt,
+    companyId: "nvidia", sector: "nasdaq-it", day, sentiment, rationale: "Text.", latestCollectedAt: runAt, latestPublishedAt,
     articleCount: 1, provider: "deepseek", model: "deepseek-flash", runAt,
   };
 }
@@ -89,6 +90,53 @@ test("among news ratings saved at the same time, the latest day wins", () => {
     sentimentsNews1d: [news("2026-12-10T06:00:00.000Z", "optimistic", "2026-12-09"), news("2026-12-10T06:00:00.000Z", "pessimistic", "2026-12-08")],
   });
   assert.equal(rows[0]?.sentimentNews1d, 1);
+});
+
+test("places a news rating at the publication time of its articles, not at its run time", () => {
+  // Both ratings run at 10:30 on the 17th, but the first covers articles of 09:15 and the second of 11:20.
+  const rows = buildCompanyMarketSentimentDataRows({
+    company, dailyCandles: [], sentimentsBasic7d: [],
+    candles: [8, 9, 10, 11, 12].map(hour => hourly(`2026-12-17T${String(hour).padStart(2, "0")}:00:00.000Z`)),
+    sentimentsNews1d: [
+      news("2026-12-17T10:30:00.000Z", "pessimistic", "2026-12-17", "2026-12-17T11:20:00.000Z"),
+      news("2026-12-17T10:30:00.000Z", "optimistic", "2026-12-17", "2026-12-17T09:15:00.000Z"),
+    ],
+  });
+  // The candle 09:00-10:00 contains 09:15, the candle 11:00-12:00 contains 11:20.
+  assert.deepEqual(rows.map(row => row.sentimentNews1d), [null, 1, 1, -1, -1]);
+});
+
+test("several ratings of the same day are both visible, and a day rated later lands on its own day", () => {
+  const rows = buildCompanyMarketSentimentDataRows({
+    company, dailyCandles: [], sentimentsBasic7d: [],
+    candles: ["2026-12-03T10:00:00.000Z", "2026-12-03T20:00:00.000Z", "2026-12-04T10:00:00.000Z", "2026-12-10T10:00:00.000Z"].map(startAt => hourly(startAt)),
+    sentimentsNews1d: [
+      // Rated on the 10th for the 3rd (the article of 08:00), then again on the 10th once a later article exists (18:00).
+      news("2026-12-10T09:00:00.000Z", "optimistic", "2026-12-03", "2026-12-03T08:00:00.000Z"),
+      news("2026-12-10T09:05:00.000Z", "pessimistic", "2026-12-03", "2026-12-03T18:00:00.000Z"),
+    ],
+  });
+  assert.deepEqual(rows.map(row => row.sentimentNews1d), [1, -1, -1, -1]);
+});
+
+test("a news rating with a date-only article applies from the candle containing the end of that day", () => {
+  const rows = buildCompanyMarketSentimentDataRows({
+    company, dailyCandles: [], sentimentsBasic7d: [],
+    candles: ["2026-12-03T22:00:00.000Z", "2026-12-03T23:00:00.000Z", "2026-12-04T00:00:00.000Z"].map(startAt => hourly(startAt)),
+    sentimentsNews1d: [news("2026-12-08T09:00:00.000Z", "optimistic", "2026-12-03", "2026-12-03T23:59:59.999Z")],
+  });
+  assert.deepEqual(rows.map(row => row.sentimentNews1d), [null, 1, 1]);
+});
+
+test("among news ratings at the same publication time, the later run wins", () => {
+  const rows = buildCompanyMarketSentimentDataRows({
+    company, candles: hours(7, 1), dailyCandles: [], sentimentsBasic7d: [],
+    sentimentsNews1d: [
+      news("2026-12-10T05:00:00.000Z", "optimistic", "2026-12-09", "2026-12-09T20:00:00.000Z"),
+      news("2026-12-10T06:00:00.000Z", "pessimistic", "2026-12-09", "2026-12-09T20:00:00.000Z"),
+    ],
+  });
+  assert.equal(rows[0]?.sentimentNews1d, -1);
 });
 
 test("joins the daily volume by the trading date at the exchange, or null", () => {

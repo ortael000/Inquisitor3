@@ -33,18 +33,13 @@ export function refreshCompanyMarketSentimentDataRows(databasePath: string, opti
             ...findCompanySentimentBasicResult(databasePath, { companyId, windowDays, from }),
             ...findCompanySentimentBasicResult(databasePath, { companyId, windowDays, to: from, limit: 1 }),
           ];
-      const readNewsRuns = () => from === undefined
-        ? findCompanySentimentNewsResults(databasePath, { companyId })
-        : [
-            ...findCompanySentimentNewsResults(databasePath, { companyId, from }),
-            ...findCompanySentimentNewsResults(databasePath, { companyId, to: from, limit: 1 }),
-          ];
       const rows = buildCompanyMarketSentimentDataRows({
         company,
         candles: findMarketCandle(databasePath, companyId, "1h", from),
         dailyCandles: findMarketCandle(databasePath, companyId, "1d", from && tradingDate(from, company.exchange)),
         sentimentsBasic7d: readRuns(7),
-        sentimentsNews1d: readNewsRuns(),
+        // All the ratings: news ratings are placed by publication time, whose order differs from the run order.
+        sentimentsNews1d: findCompanySentimentNewsResults(databasePath, { companyId }),
       });
       saveCompanyMarketSentimentDataRows(databasePath, rows);
       writtenCount += rows.length;

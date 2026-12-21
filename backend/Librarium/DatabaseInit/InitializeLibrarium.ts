@@ -48,12 +48,37 @@ const createSentimentBasicTable = buildTable("company_sentiment_basic_result_tab
 });
 
 // A day can be rated again when its articles change: the key holds their latest collection time and their count.
-const createSentimentNewsTable = buildTable("company_sentiment_news_result_table", COMPANY_SENTIMENT_NEWS_RESULT_COLUMNS, {
+// Version 14 has no latestPublishedAt column; the first migration step adds it.
+const { latestPublishedAt: _addedInVersion15, ...sentimentNewsColumnsVersion14 } = COMPANY_SENTIMENT_NEWS_RESULT_COLUMNS;
+const createSentimentNewsTable = buildTable("company_sentiment_news_result_table", sentimentNewsColumnsVersion14, {
   checks: ["latestCollectedAt <= runAt"],
   primaryKey: ["companyId", "day", "latestCollectedAt", "articleCount"],
   withoutRowid: true,
   quotedName: true,
 });
+
+// Version 15 adds latestPublishedAt. The table is rebuilt so that the column keeps its NOT NULL rule. A rating of a file
+// of version 14 gets the latest publication time of its articles, with a day-only article at the end of its day, and never
+// later than its run. A rating without a matching article gets the end of its day, capped the same way.
+const endOfDay = "r.day || 'T23:59:59.999Z'";
+const sentimentNewsColumnNames = Object.keys(COMPANY_SENTIMENT_NEWS_RESULT_COLUMNS);
+const addPublishedTimeStep = `
+  ALTER TABLE company_sentiment_news_result_table RENAME TO company_sentiment_news_result_table_old;
+${buildTable("company_sentiment_news_result_table", COMPANY_SENTIMENT_NEWS_RESULT_COLUMNS, {
+  checks: ["latestCollectedAt <= runAt", "latestPublishedAt <= runAt"],
+  primaryKey: ["companyId", "day", "latestCollectedAt", "articleCount"],
+  withoutRowid: true,
+  quotedName: true,
+})}
+  INSERT INTO company_sentiment_news_result_table (${sentimentNewsColumnNames.join(", ")})
+  SELECT ${sentimentNewsColumnNames.map(name => name === "latestPublishedAt" ? `min(r.runAt, COALESCE((
+    SELECT max(CASE WHEN item.publishedPrecision = 'day' THEN ${endOfDay} ELSE item.publishedAt END)
+    FROM news_item_company_table link JOIN news_item_table item ON item.id = link.newsId
+    WHERE link.companyId = r.companyId AND substr(item.publishedAt, 1, 10) = r.day AND item.collectedAt <= r.latestCollectedAt
+  ), ${endOfDay})) AS latestPublishedAt` : `r.${name}`).join(", ")}
+  FROM company_sentiment_news_result_table_old r;
+  DROP TABLE company_sentiment_news_result_table_old;
+`;
 
 const createTables = [
   createCandleTable, createCompanyMarketSentimentDataTable, createNewsTables, createCallLogTable,
@@ -62,7 +87,7 @@ const createTables = [
 
 // The tables above are version 14. Step 0 upgrades 14 to 15, step 1 upgrades 15 to 16, and so on.
 const baseVersion = 14;
-const migrationSteps: readonly string[] = [];
+const migrationSteps: readonly string[] = [addPublishedTimeStep];
 
 // Returns the file's version, or throws when this code cannot open the file.
 function readSupportedVersion(database: DatabaseSync, currentVersion: number): number {

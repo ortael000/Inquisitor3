@@ -74,18 +74,18 @@ test("returns the newest time of each company for one interval", () => {
   assert.deepEqual(findMarketCandleLastTime(path, "1d"), new Map([["valeo", "2026-12-09T00:00:00.000Z"]]));
 });
 
-test("a new file is version 14 and can be initialized again", () => {
+test("a new file is version 15 and can be initialized again", () => {
   const path = newDatabase("fresh.sqlite");
   saveMarketCandle(path, [candle]);
   initializeLibrarium(path);
-  assert.deepEqual(query(path, "PRAGMA user_version"), [{ user_version: 14 }]);
+  assert.deepEqual(query(path, "PRAGMA user_version"), [{ user_version: 15 }]);
   assert.equal(query(path, "SELECT * FROM market_candle_table").length, 1);
 });
 
 test("refuses an unknown schema version", () => {
   const path = newDatabase("unknown.sqlite");
-  query(path, "PRAGMA user_version = 15");
-  assert.throws(() => initializeLibrarium(path), /Unsupported Librarium schema version: 15/);
+  query(path, "PRAGMA user_version = 16");
+  assert.throws(() => initializeLibrarium(path), /Unsupported Librarium schema version: 16/);
 });
 
 test("finds the candles of one company and interval from a start, oldest first", () => {

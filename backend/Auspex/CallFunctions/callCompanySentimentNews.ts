@@ -7,6 +7,7 @@ import { latestTimestamp } from "../../Shared/Helpers/latestTimestamp.ts";
 import { getDeepSeekApiKey } from "../EnvVariable/deepSeekConfig.ts";
 import { askDeepSeek } from "../Helpers/askDeepSeek.ts";
 import { buildDailyNewsPrompt } from "../Helpers/buildDailyNewsPrompt.ts";
+import { buildNewsItemPublishedAt } from "../Helpers/buildNewsItemPublishedAt.ts";
 import { loadPromptBody } from "../Helpers/loadPromptBody.ts";
 import { deepSeekModel } from "../Helpers/postToDeepSeek.ts";
 
@@ -31,12 +32,15 @@ export async function callCompanySentimentNews(input: CompanySentimentNewsInput)
     const prompt = buildDailyNewsPrompt(body, input);
     const apiKey = getDeepSeekApiKey();
     const runAt = new Date().toISOString();
+    // A publication time later than the run (a day-only article of today) is brought back to the run.
+    const latestPublishedTime = latestTimestamp(articles.map(buildNewsItemPublishedAt));
+    const latestPublishedAt = latestPublishedTime < runAt ? latestPublishedTime : runAt;
     const assessment = await askDeepSeek(apiKey, prompt, readDailyNewsAssessment, { webSearch: false });
     return {
       ok: true,
       result: {
         ...assessment, companyId: company.companyId, sector, day, articleCount: articles.length,
-        latestCollectedAt: latestTimestamp(articles.map(article => article.collectedAt)),
+        latestCollectedAt: latestTimestamp(articles.map(article => article.collectedAt)), latestPublishedAt,
         provider: "deepseek", model: deepSeekModel, runAt,
       },
     };

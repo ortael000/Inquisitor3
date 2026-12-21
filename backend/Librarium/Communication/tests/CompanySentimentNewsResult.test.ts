@@ -9,7 +9,7 @@ import type { CompanySentimentNewsResult } from "../../../Shared/types/analysis-
 import type { NewsItemNew } from "../../../Shared/types/news/NewsTypes.ts";
 import type { NewCallLog } from "../../../Shared/types/workflows/CallLogTypes.ts";
 import { initializeLibrarium } from "../../DatabaseInit/InitializeLibrarium.ts";
-import { findCompanySentimentNewsPending, saveCompanySentimentNewsResult } from "../CompanySentimentNewsResult.ts";
+import { findCompanySentimentNewsPending, findCompanySentimentNewsResults, saveCompanySentimentNewsResult } from "../CompanySentimentNewsResult.ts";
 import { saveCompanyNewsCollection } from "../NewsItem.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "daily-news-test-"));
@@ -26,7 +26,8 @@ const article = (name: string, publishedAt: string, companyIds: string[], collec
   fetchError: "HTTP 403", collectedAt,
 });
 const rating = (companyId: string, day: string, articleCount: number, latestCollectedAt = "2026-12-16T10:00:00.000Z"): CompanySentimentNewsResult => ({
-  companyId, sector: "nasdaq-it", day, sentiment: "optimistic", rationale: "Good news.", latestCollectedAt, articleCount,
+  companyId, sector: "nasdaq-it", day, sentiment: "optimistic", rationale: "Good news.", latestCollectedAt,
+  latestPublishedAt: `${day}T09:00:00.000Z`, articleCount,
   provider: "deepseek", model: "deepseek-flash", runAt: "2026-12-17T08:00:00.000Z",
 });
 
@@ -126,12 +127,19 @@ test("two ratings of the same day with different pairs coexist, and a duplicate 
   assert.equal(query(path, "SELECT * FROM company_sentiment_news_result_table").length, 3);
 });
 
+test("finds the latest publication time of a saved rating", () => {
+  const path = newDatabase("published", []);
+  saveCompanySentimentNewsResult(path, [{ ...rating("nvidia", "2026-12-15", 2), latestPublishedAt: "2026-12-15T23:59:59.999Z" }]);
+  assert.equal(findCompanySentimentNewsResults(path, { companyId: "nvidia" })[0]?.latestPublishedAt, "2026-12-15T23:59:59.999Z");
+});
+
 test("a bad rating stops the whole save", () => {
   const path = newDatabase("invalid", []);
   const good = rating("nvidia", "2026-12-15", 2);
   for (const bad of [{ ...good, day: "15/12/2026" }, { ...good, rationale: " " }, { ...good, model: " " },
     { ...good, articleCount: 0 }, { ...good, articleCount: 1.5 }, { ...good, runAt: "2026-12-17" },
-    { ...good, latestCollectedAt: "2026-12-16" }, { ...good, latestCollectedAt: "2026-12-17T10:00:00.000Z" }]) {
+    { ...good, latestCollectedAt: "2026-12-16" }, { ...good, latestCollectedAt: "2026-12-17T10:00:00.000Z" },
+    { ...good, latestPublishedAt: "2026-12-15" }, { ...good, latestPublishedAt: "2026-12-17T08:00:00.001Z" }]) {
     assert.throws(() => saveCompanySentimentNewsResult(path, [rating("amd", "2026-12-15", 1), bad]), RangeError);
   }
   assert.deepEqual(query(path, "SELECT * FROM company_sentiment_news_result_table"), []);
