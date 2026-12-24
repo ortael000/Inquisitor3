@@ -16,7 +16,7 @@ process.env.DEEPSEEK_API_KEY = "test-key";
 
 const companies = selectCompanyFromSector("semiconductors-hardware");
 
-test("stores a result for each company of the sector, and logs a failed one", async () => {
+test("stores a result for each company of the sector, logs a failed one, and exits with code 1", async () => {
   const errors: string[] = [];
   const argv = process.argv;
   process.argv = [argv[0], "script", "--sector", "semiconductors-hardware"];
@@ -36,9 +36,10 @@ test("stores a result for each company of the sector, and logs a failed one", as
   });
   try {
     await import("../runCompanySentimentBasic.ts");
-    assert.equal(Number(process.exitCode ?? 0), 0);
+    assert.equal(Number(process.exitCode ?? 0), 1);
   } finally {
     process.argv = argv;
+    process.exitCode = 0;
     mock.restoreAll();
   }
   const database = new DatabaseSync(join(folder, "librarium.sqlite"));
@@ -50,18 +51,23 @@ test("stores a result for each company of the sector, and logs a failed one", as
   } finally {
     database.close();
   }
-  assert.equal(errors.length, 1);
-  assert.ok(errors[0].startsWith(`[semiconductors-hardware] ${companies[0].companyId}, 7-day window failed: `));
+  const failureLines = errors.filter(line => line.startsWith(`[semiconductors-hardware] ${companies[0].companyId}, 7-day window failed: `));
+  assert.equal(failureLines.length, 1);
+  assert.equal(errors.at(-1), "1 sentiment calls failed or returned nothing usable.");
 });
 
 // A query makes Node load the script again, so it runs once per test.
-async function runScript(query: string, args: string[]): Promise<{ fetchCount: number; errors: string[]; exitCode: number }> {
+async function runScript(
+  query: string,
+  args: string[],
+  failEveryCall = false,
+): Promise<{ fetchCount: number; errors: string[]; exitCode: number }> {
   const errors: string[] = [];
   const argv = process.argv;
   process.argv = [argv[0], "script", ...args];
   mock.method(console, "log", () => {});
   mock.method(console, "error", (...message: unknown[]) => errors.push(message.map(String).join(" ")));
-  const fetchMock = mock.method(globalThis, "fetch", async () => Response.json({
+  const fetchMock = mock.method(globalThis, "fetch", async () => failEveryCall ? new Response("", { status: 400 }) : Response.json({
     choices: [{
       finish_reason: "stop",
       message: {
@@ -94,6 +100,12 @@ test("runs every sector with --all", async () => {
   } finally {
     database.close();
   }
+});
+
+test("exits with code 1 when every call fails, so that nothing is saved", async () => {
+  const { errors, exitCode } = await runScript("every-call-fails", ["--sector", "nasdaq-it"], true);
+  assert.equal(exitCode, 1);
+  assert.equal(errors.at(-1), `${selectCompanyFromSector("nasdaq-it").length} sentiment calls failed or returned nothing usable.`);
 });
 
 test("rejects a missing, unknown or doubled choice before any call", async () => {

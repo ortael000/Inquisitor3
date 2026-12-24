@@ -10,6 +10,9 @@ import { SECTORS } from "../../../Shared/ValueList/Sectors.ts";
 import { SENTIMENT_WINDOWS_DAYS } from "../../../Shared/ValueList/SentimentWindows.ts";
 import { runAndSaveAnalysis } from "./runAndSaveAnalysis.ts";
 
+// Calls that failed in every sector run so far, so that the command can exit with code 1 after saving what succeeded.
+let failedCallCount = 0;
+
 // One call per window and company, window by window. Failed calls are logged and left out of the results.
 async function runSector(
   sector: Sector,
@@ -38,7 +41,9 @@ async function runSector(
       }
     },
   );
-  return outcomes.flatMap(outcome => outcome.ok ? [outcome.result] : []);
+  const results = outcomes.flatMap(outcome => outcome.ok ? [outcome.result] : []);
+  failedCallCount += items.length - results.length;
+  return results;
 }
 
 try {
@@ -55,6 +60,10 @@ try {
       save: saveCompanySentimentBasicResult,
     });
     console.log(`${sector} sentiment complete. ${processedCount} results processed.`);
+  }
+  if (failedCallCount > 0) {
+    console.error(`${failedCallCount} sentiment calls failed or returned nothing usable.`);
+    process.exitCode = 1;
   }
 } catch (error) {
   console.error("Sector sentiment run failed:", error);

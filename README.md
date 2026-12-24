@@ -57,7 +57,7 @@ npm run run:sentiment-basic -- --sector nasdaq-ai
 
 With `--all`, all five sectors run one after another. That makes 68 paid DeepSeek calls (68 sector memberships, one 7-day window each; NVIDIA, AMD, Broadcom, and Micron belong to two sectors). Each sector is saved when it finishes, and the run stops at the first sector that fails, so the sectors before it stay saved. `--sector <sector>` runs one sector instead; one of the two options is required, not both. Keep the `--` before the options. Sectors: `nasdaq-ai`, `nasdaq-it`, `automotive-us-europe`, `semiconductors-hardware`, `defense-weapons-us-europe`.
 
-The script is `backend/TheEmperor/Scripts/sentiment/runCompanySentimentBasic.ts`; `--env-file=backend/.env.local` loads the DeepSeek key. It logs individual research failures, saves the successful results to `librarium.sqlite` in `DATA_DIR` (default `backend/Librarium/Database`), and prints how many results it processed. If every research call fails, the command can exit successfully with zero results. A database initialization or write error exits with code 1.
+The script is `backend/TheEmperor/Scripts/sentiment/runCompanySentimentBasic.ts`; `--env-file=backend/.env.local` loads the DeepSeek key. It logs individual research failures, saves the successful results to `librarium.sqlite` in `DATA_DIR` (default `backend/Librarium/Database`), and prints how many results it processed. The successful results are saved, and the command exits with code 1 if any call failed (including when every call failed and nothing was saved). A database initialization or write error also exits with code 1.
 
 ## Collect news
 
@@ -101,6 +101,10 @@ Both UTC bounds are required, unless `latest=true` returns the newest row per co
 To export every stored result as CSV for pandas or a spreadsheet, run `npm run export:sentiment-basic-csv -- results.csv`. Omit the file name to print to the terminal.
 
 To download all current Librarium tables as an Excel workbook, run `npm run export:table-excel` from the repository root. It saves `Inquisitor_Data_YYYY-MM-DD.xlsx` in your Downloads folder, with one worksheet per table. Repeated exports on the same UTC date receive a numbered suffix. The command uses the system `tar` utility (Windows includes it). See the [Excel export design](InstructionForAI/DesignPerModule/TheEmperor/Scripts.md#excel-export-script).
+
+## Run the daily schedule
+
+`npm run run:schedule -- --name morning` or `--name midday` runs the steps of one of the two daily runs, one after another, and never stops after a failed step. Morning: `run:market-candle`, `run:sentiment-basic -- --all`, `run:news-collection`, `run:sentiment-news`, `run:market-sentiment-data`. Midday: the same without basic sentiment. Each step prints its own output, then one line with its result (`ok`, `failed` or `skipped`) and its duration, and a total at the end. The command exits with code 1 if any step did not succeed. A morning run that starts before 06:00 UTC stops its running step at 06:00 and skips the remaining ones, to stay out of DeepSeek's peak hours. Run it from the repository root. The cron lines for the server are in [Deployment](InstructionForAI/DesignPerModule/Deployment.md#scheduling-deepseek-runs); on a development machine, run the steps by hand instead.
 
 ## Back up the database
 

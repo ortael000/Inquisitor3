@@ -14,6 +14,8 @@
     "run:sentiment-news": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/sentiment/runCompanySentimentNews.ts",
     "run:market-candle": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/market/runMarketCandle.ts",
     "run:market-sentiment-data": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/analysis/runCompanyMarketSentimentDataRow.ts",
+    "run:schedule": "node backend/TheEmperor/Scripts/schedule/runSchedule.ts",
+    "run:all": "npm run run:market-candle && npm run run:sentiment-basic -- --all && npm run run:news-collection && npm run run:sentiment-news && npm run run:market-sentiment-data",
     "backup:librarium": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/data/runLibrariumBackup.ts",
     "export:sentiment-basic-csv": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/data/exportSentimentCsv.ts",
     "export:table-excel": "node --env-file=backend/.env.local backend/TheEmperor/Scripts/data/exportAllTables.ts",
@@ -29,3 +31,4 @@
     "yahoo-finance2": "^4.0.6"
   }
 }
+

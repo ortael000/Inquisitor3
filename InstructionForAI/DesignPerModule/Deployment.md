@@ -50,7 +50,28 @@ Schedule every DeepSeek analysis run in DeepSeek's off-peak hours, where the pri
 | Peak, Monday to Friday: do not run | 01:00–04:00 and 06:00–10:00 |
 | Off-peak | All other hours, weekends and Chinese public holidays |
 
-Source: [DeepSeek pricing](https://api-docs.deepseek.com/quick_start/pricing), checked 2026-12-14. Check the windows again when setting up cron. Runs that do not call DeepSeek, such as market candles, are not bound by this rule.
+Source: [DeepSeek pricing](https://api-docs.deepseek.com/quick_start/pricing), checked 2026-12-14 and again 2026-12-24. Check the windows again when setting up cron. Runs that do not call DeepSeek, such as market candles, are not bound by this rule.
+
+### Cron lines
+
+Two runs a day, Monday to Saturday, and one backup a day, with the server clock set to UTC. The schedule script runs the steps of each run in order (see [Scripts](TheEmperor/Scripts.md#schedule-script)).
+
+| Run | UTC | Steps |
+| --- | --- | --- |
+| Morning | 04:00, Monday to Saturday | candles, basic sentiment, news collection, news sentiment, market sentiment data. It ends before 06:00. |
+| Midday | 12:30, Monday to Saturday | The same without basic sentiment. It starts one to two hours before the US market opens (14:30 UTC in winter, 13:30 in summer). |
+| Backup | 23:30, every day | `npm run backup:librarium`, then the copies older than 14 days are deleted and the folder is copied off the server. |
+
+```
+0 4 * * 1-6    cd /opt/inquisitor && flock -n /var/lock/inquisitor.lock npm run run:schedule -- --name morning >> /var/log/inquisitor/morning.log 2>&1
+30 12 * * 1-6  cd /opt/inquisitor && flock -n /var/lock/inquisitor.lock npm run run:schedule -- --name midday >> /var/log/inquisitor/midday.log 2>&1
+30 23 * * *    cd /opt/inquisitor && flock -w 3600 /var/lock/inquisitor.lock npm run backup:librarium >> /var/log/inquisitor/backup.log 2>&1
+```
+
+- `flock -n` skips a run when the previous one still holds the lock, so two runs never overlap. The backup waits up to one hour instead.
+- Cron has a minimal `PATH`. Add a `PATH=` line at the top of the crontab that includes the folder of `node` and `npm`.
+- The schedule command exits with code 1 when any step fails, so a failure alert can be added to a line with `|| curl <ping-url>/fail`. The log files are rotated by the server (`logrotate`).
+- Sunday has no run. Monday's news collection looks back over the last three days, so it covers Saturday and Sunday. The backup runs once a day because its file name holds the UTC date.
 
 ## Security rules
 
@@ -83,5 +104,5 @@ A nightly copy of the SQLite file to a second location, plus the provider's serv
 1. Cloudflare Access: email one-time codes, service tokens, and the requirement that the domain's DNS is managed by Cloudflare are not yet confirmed on the official documentation. Whether the firewall should accept only Cloudflare addresses on 443.
 2. Bulk data for Python: MainApp caps `limit` at 5000 rows on `/api/sentiment-results` and 50000 on `/api/company-market-sentiment-data-rows`. Either Python pages through the existing routes, or a new read-only export route returns a compressed file (Parquet or CSV). Not decided.
 3. Hosting provider, domain name, and exact plan.
-4. The cron schedule of each script, and where logs are kept (see the planning thread on deployment and logging).
+4. How a failed run is signalled (an optional ping URL in the cron line) and how long the log files are kept.
 5. Exact server price and specs, and the measured row size and volume.
