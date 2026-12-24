@@ -22,12 +22,14 @@ export function saveMarketCandle(databasePath: string, candles: readonly Candle[
     // A transaction: either every candle of the batch is stored, or none.
     database.exec("BEGIN IMMEDIATE");
     // "Upsert": insert the candle, or overwrite it if it is already stored.
+    // A new volume of 0 keeps the stored one: Yahoo can send 0 for a volume it gave before.
     const upsert = database.prepare(`
       INSERT INTO market_candle_table (companyId, interval, startAt, open, high, low, close, volume)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (companyId, interval, startAt) DO UPDATE SET
         open = excluded.open, high = excluded.high, low = excluded.low,
-        close = excluded.close, volume = excluded.volume
+        close = excluded.close,
+        volume = CASE WHEN excluded.volume = 0 THEN market_candle_table.volume ELSE excluded.volume END
     `);
     for (const { companyId, interval, startAt, open, high, low, close, volume } of candles) {
       upsert.run(companyId, interval, startAt, open, high, low, close, volume);

@@ -46,6 +46,16 @@ test("overwrites an existing candle and adds no duplicate", () => {
   assert.deepEqual(query(path, "SELECT close, volume FROM market_candle_table"), [{ close: 11.5, volume: 250 }]);
 });
 
+test("keeps the stored volume when the new volume is 0", () => {
+  const path = newDatabase("keep-volume.sqlite");
+  const stored = () => query(path, "SELECT close, volume FROM market_candle_table");
+  saveMarketCandle(path, [candle]);
+  saveMarketCandle(path, [{ ...candle, close: 11.5, volume: 0 }]);
+  assert.deepEqual(stored(), [{ close: 11.5, volume: 100 }]);
+  saveMarketCandle(path, [{ ...candle, volume: 40 }]);
+  assert.deepEqual(stored(), [{ close: 11, volume: 40 }]);
+});
+
 test("stores nothing when one candle of the batch is invalid", () => {
   const path = newDatabase("rollback.sqlite");
   const invalid: Partial<Candle>[] = [
