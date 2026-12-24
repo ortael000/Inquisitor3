@@ -56,7 +56,7 @@ The arguments are `--company <companyId>` (optional) and `--full` (optional, req
 
 - `npm run run:market-candle` updates every company in `COMPANIES`.
 - `npm run run:market-candle -- --company <companyId>` updates one.
-- `npm run run:market-candle -- --company <companyId> --full` fetches the maximum history (727 days) of that company for both intervals, ignoring the stored last time, and overwrites what it receives. It repairs old holes and price jumps left by a stock split. Rows older than 727 days, or that Yahoo no longer returns, stay as they are.
+- `npm run run:market-candle -- --company <companyId> --full` fetches the maximum history (727 days) of that company for both intervals, ignoring the stored last time, and overwrites what it receives, except a volume of 0, which keeps the stored one. It repairs old holes and price jumps left by a stock split. Rows older than 727 days, or that Yahoo no longer returns, stay as they are.
 
 An unknown `companyId` prints the allowed values, and `--full` without `--company` prints an error. Both exit with code 1 before any call.
 

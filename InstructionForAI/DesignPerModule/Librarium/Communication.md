@@ -89,7 +89,7 @@ For sentiment results, verify readback, empty input, identical retries, and roll
 
 Verify rationale, prompt ID, and model round-tripping, the prompt ID filter, persistence after reopening, distinct results per window, inclusive start and exclusive end filters, and both duplicate-write cases. Verify that a missing or invalid start or end, or a start not earlier than the end, is rejected, and that a range wider than the stored data returns the stored results. Verify that a stored row with an unknown sector or another invalid field stops the read with a message naming the row.
 
-The candle checks run in [`MarketCandle.test.ts`](../../../backend/Librarium/Communication/tests/MarketCandle.test.ts). For candles, verify readback, empty input, overwrite of an existing key, an identical repeat, rollback of a batch with one invalid candle, and `findMarketCandleLastTime` with several companies, both intervals, and an empty table.
+The candle checks run in [`MarketCandle.test.ts`](../../../backend/Librarium/Communication/tests/MarketCandle.test.ts). For candles, verify readback, empty input, overwrite of an existing key, a stored volume kept when the new one is 0, an identical repeat, rollback of a batch with one invalid candle, and `findMarketCandleLastTime` with several companies, both intervals, and an empty table.
 
 The news checks run in [`NewsItem.test.ts`](../../../backend/Librarium/Communication/tests/NewsItem.test.ts) and [`CallLog.test.ts`](../../../backend/Librarium/Communication/tests/CallLog.test.ts) and cover an article stored once, missing company links added, a new log row on each rerun, items, links, and log rolled back together, one row per logged call, and rejection of a log with neither company nor sector.
 
