@@ -32,7 +32,7 @@ export async function callCompanySentimentNews(input: CompanySentimentNewsInput)
     const prompt = buildDailyNewsPrompt(body, input);
     const apiKey = getDeepSeekApiKey();
     const runAt = new Date().toISOString();
-    // A publication time later than the run (a day-only article of today) is brought back to the run.
+    // A publication time later than the run (an article with an exact time in the future) is brought back to the run.
     const latestPublishedTime = latestTimestamp(articles.map(buildNewsItemPublishedAt));
     const latestPublishedAt = latestPublishedTime < runAt ? latestPublishedTime : runAt;
     const assessment = await askDeepSeek(apiKey, prompt, readDailyNewsAssessment, { webSearch: false });

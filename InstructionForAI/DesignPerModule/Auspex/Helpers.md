@@ -73,7 +73,7 @@ The helper parses the response body and requires its first choice to have finish
 
 ## News item publication time
 
-[`buildNewsItemPublishedAt(item)`](../../../backend/Auspex/Helpers/buildNewsItemPublishedAt.ts) is pure. It returns the item's `publishedAt` for a `minute` precision, and the end of its UTC day (`YYYY-MM-DDT23:59:59.999Z`) for a `day` precision. [`callCompanySentimentNews`](CallFunctions.md) takes the latest of these times, capped at the run time, as `latestPublishedAt`. Tests: [`buildNewsItemPublishedAt.test.ts`](../../../backend/Auspex/Helpers/tests/buildNewsItemPublishedAt.test.ts).
+[`buildNewsItemPublishedAt(item)`](../../../backend/Auspex/Helpers/buildNewsItemPublishedAt.ts) is pure. It returns the item's `publishedAt` for a `minute` precision, and the earlier of its `collectedAt` and the end of its UTC day (`YYYY-MM-DDT23:59:59.999Z`) for a `day` precision. [`callCompanySentimentNews`](CallFunctions.md) takes the latest of these times, capped at the run time, as `latestPublishedAt`. Tests: [`buildNewsItemPublishedAt.test.ts`](../../../backend/Auspex/Helpers/tests/buildNewsItemPublishedAt.test.ts).
 
 ## Daily news prompt
 

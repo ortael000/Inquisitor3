@@ -75,18 +75,24 @@ test("sends the articles without web search and returns the rating", async () =>
   assert.ok(outcome.result.model.trim() && !Number.isNaN(Date.parse(outcome.result.runAt)));
 });
 
-test("places a date-only article at the end of its day, and never later than the run", async () => {
+test("places a date-only article at its collection time or the end of its day, and never later than the run", async () => {
   fakePromptFile();
   mock.method(globalThis, "fetch", async () => reply('{"score":1,"rationale":"Positive. Clear."}'));
   const [first, second] = input.articles;
   const dateOnly = { ...first, publishedAt: "2026-12-15T12:00:00.000Z", publishedPrecision: "day" as const };
+  // Collected on a later day: the end of its day.
   const past = await callCompanySentimentNews({ ...input, articles: [dateOnly, { ...second, publishedAt: "2026-12-15T10:00:00.000Z" }] });
   assert.ok(past.ok);
   assert.equal(past.result.latestPublishedAt, "2026-12-15T23:59:59.999Z");
 
-  // A date-only article of today ends after the run, so the run time caps it.
-  const today = new Date().toISOString().slice(0, 10);
-  const capped = await callCompanySentimentNews({ ...input, day: today, articles: [{ ...dateOnly, publishedAt: `${today}T12:00:00.000Z` }] });
+  // Collected on its own day: its collection time, whenever the rating runs.
+  const sameDay = await callCompanySentimentNews({ ...input, articles: [{ ...dateOnly, collectedAt: "2026-12-15T17:00:00.000Z" }] });
+  assert.ok(sameDay.ok);
+  assert.equal(sameDay.result.latestPublishedAt, "2026-12-15T17:00:00.000Z");
+
+  // An exact time after the run is capped at the run time.
+  const future = new Date(Date.now() + 3_600_000).toISOString();
+  const capped = await callCompanySentimentNews({ ...input, day: future.slice(0, 10), articles: [{ ...first, publishedAt: future }] });
   assert.ok(capped.ok);
   assert.equal(capped.result.latestPublishedAt, capped.result.runAt);
 });
